@@ -51,7 +51,7 @@ The screen is the release pipeline. You type build, then validation, then packag
 python screen\tcs_screen.py
 ```
 
-It opens at http://127.0.0.1:8765. The commands to type are in [docs/training.md](docs/training.md).
+It opens at <http://127.0.0.1:8765>. The commands to type are in [docs/training.md](docs/training.md).
 
 ## Quick start
 
