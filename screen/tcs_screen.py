@@ -264,7 +264,7 @@ python tests/lit/run_lit.py
 python tests/regression/run_regression.py
 pytest -q</code></li>
       <li>Package<code>cpack --config build/CPackConfig.cmake -G TGZ -C Release</code></li>
-      <li>Release<code>python ai-agents/create_release.py --version v0.1.0</code></li>
+      <li>Release<code>python ai-agents/create_release.py</code></li>
     </ol>
   </section>
   <section>

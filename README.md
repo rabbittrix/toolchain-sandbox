@@ -158,7 +158,7 @@ docker compose -f packaging/docker-compose.yml build
 
 `packaging/Dockerfile` is three stages: compile, a minimal runtime image whose entrypoint is `tcs-compiler`, and a dev image with Python. `packaging/Dockerfile.dev` is a single-stage image that keeps the build tree.
 
-A tag `v*` runs `.github/workflows/release.yml`, which builds the packages, writes release notes, and publishes a GitHub release. Details are in [docs/release-process.md](docs/release-process.md).
+Every push runs `.github/workflows/release.yml`, which builds the packages, writes release notes, and publishes a GitHub release named `v0.1.0-<commit>`. Details are in [docs/release-process.md](docs/release-process.md).
 
 ## SDK and CLI
 

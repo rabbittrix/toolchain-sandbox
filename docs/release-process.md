@@ -15,10 +15,11 @@ A failing CI run on the default branch triggers `.github/workflows/ai-triage.yml
 
 ## Cutting a release
 
+Every push of a branch publishes a release named `v0.1.0-<commit>`. A tag you cut by hand, other than those automatic `v0.1.0-<commit>` tags, still publishes under the tag name:
+
 ```bash
-# from a clean tree whose tests passed
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 `.github/workflows/release.yml` then:
@@ -32,8 +33,10 @@ git push origin v0.1.0
 Locally, the same gate is the last command in the practice pipeline. It refuses to write the bundle until the compiler, the four validation checks, and a CPack archive are all present:
 
 ```powershell
-python ai-agents\create_release.py --version v0.1.0
+python ai-agents\create_release.py
 ```
+
+That names the bundle `v0.1.0-<commit>`. Pass `--version v0.2.0` when you want a fixed tag instead.
 
 Conventional commit subjects are grouped into Breaking changes, Features, Fixes, Performance, Documentation, Tests, Internal, and Other. A subject that ends in `!`, or a body that contains `BREAKING CHANGE`, lands in Breaking changes.
 

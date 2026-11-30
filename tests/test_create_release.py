@@ -28,6 +28,15 @@ def test_release_is_blocked_until_validation_passes(tmp_path: Path) -> None:
     assert not (tmp_path / "build" / "release").exists()
 
 
+def test_a_change_gets_its_own_release_name(tmp_path: Path) -> None:
+    _ready_tree(tmp_path)
+    pipeline_verify.record_validation(tmp_path)
+    code = create_release.main(["--version", "v0.1.0-3f73b72", "--root", str(tmp_path)])
+    assert code == 0
+    bundle = tmp_path / "build" / "release" / "v0.1.0-3f73b72"
+    assert (bundle / "manifest.json").is_file()
+
+
 def test_release_bundle_lists_the_three_pieces(tmp_path: Path) -> None:
     _ready_tree(tmp_path)
     pipeline_verify.record_validation(tmp_path)

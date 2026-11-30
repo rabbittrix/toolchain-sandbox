@@ -4,14 +4,17 @@
 Refuses to run until the compiler exists, CPack has written an archive, and
 validation has recorded ctest, lit, golden regression, and pytest. The result
 is ``build/release/<version>/`` with notes, the archives, and a manifest.
-Publishing that bundle to GitHub is the tag workflow's job.
+Every push publishes this bundle. The version is ``v0.1.0-<commit>``
+unless you pass ``--version``.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,11 +33,12 @@ class ReleaseBlocked(Exception):
     """The tree is not ready to ship."""
 
 
-def create_release(root: Path, version: str, validated: bool = False) -> Path:
+def create_release(
+    root: Path, version: str | None = None, validated: bool = False
+) -> Path:
     """Assemble ``build/release/<version>`` or raise ``ReleaseBlocked``."""
 
-    if not _version_ok(version):
-        raise ReleaseBlocked("The version must look like v0.1.0.")
+    version = resolve_version(root, version)
     problems: list[str] = []
     if pipeline_verify.compiler_binary(root) is None:
         problems.append(
@@ -73,18 +77,60 @@ def create_release(root: Path, version: str, validated: bool = False) -> Path:
     return destination
 
 
+def resolve_version(root: Path, requested: str | None) -> str:
+    """Use ``requested``, or ``v0.1.0-<commit>`` from git."""
+
+    if requested:
+        if not _version_ok(requested):
+            raise ReleaseBlocked(
+                "The version must look like v0.1.0 or v0.1.0-<change>."
+            )
+        return requested
+    sha = _short_sha(root)
+    if not sha:
+        raise ReleaseBlocked(
+            "Pass --version. This folder has no git commit to name the release."
+        )
+    return f"v0.1.0-{sha}"
+
+
 def _version_ok(version: str) -> bool:
-    if len(version) < 6 or not version.startswith("v"):
+    base, separator, suffix = version.partition("-")
+    if separator and not re.fullmatch(r"[A-Za-z0-9._]+", suffix):
         return False
-    numbers = version[1:].split(".")
+    if not base.startswith("v"):
+        return False
+    numbers = base[1:].split(".")
     return len(numbers) == 3 and all(part.isdigit() for part in numbers)
+
+
+def _short_sha(root: Path) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short=7", "HEAD"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except FileNotFoundError:
+        return None
+    if proc.returncode != 0:
+        return None
+    sha = proc.stdout.strip()
+    return sha or None
 
 
 def main(argv: list[str] | None = None) -> int:
     """Assemble one local release. Exit 1 when a gate is still open."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", required=True, help="Tag, for example v0.1.0")
+    parser.add_argument(
+        "--version",
+        help="Tag, for example v0.1.0. Defaults to v0.1.0-<commit>.",
+    )
     parser.add_argument("--root", type=Path, default=_ROOT)
     parser.add_argument(
         "--validated",

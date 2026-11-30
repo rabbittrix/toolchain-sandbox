@@ -82,7 +82,7 @@ Reproducible means two builds of the same source produce the same image bytes. T
 
 ## CI and the AI-native loop
 
-`.github/workflows/ci.yml` builds, validates, then packages. The AI check runs after the build, after validation, and after CPack. A `v*` tag runs `.github/workflows/release.yml`: the same validation, then CPack, then `create_release.py`, then a GitHub release that uploads the archives. A failed CI run triggers `.github/workflows/ai-triage.yml`.
+`.github/workflows/ci.yml` builds, validates, then packages. The AI check runs after the build, after validation, and after CPack. Every push runs `.github/workflows/release.yml` and publishes `v0.1.0-<commit>`. A hand-cut `v*` tag still publishes under that tag name. A failed CI run triggers `.github/workflows/ai-triage.yml`.
 
 ```powershell
 python ai-agents\triage_agent.py --self-test
@@ -104,10 +104,10 @@ python tests/lit/run_lit.py
 python tests/regression/run_regression.py
 pytest -q
 cpack --config build/CPackConfig.cmake -G TGZ -C Release
-python ai-agents/create_release.py --version v0.1.0
+python ai-agents/create_release.py
 ```
 
-Validation stays partial until ctest, lit, golden regression, and pytest have all passed. The release bundle is `build/release/v0.1.0/` (notes, archive, manifest). Pushing a `v*` tag is what publishes that bundle on GitHub.
+Validation stays partial until ctest, lit, golden regression, and pytest have all passed. The release bundle is `build/release/v0.1.0-<commit>/` (notes, archive, manifest). Pushing the branch is what publishes that bundle on GitHub.
 
 Compiler smoke, still typed into the same prompt:
 

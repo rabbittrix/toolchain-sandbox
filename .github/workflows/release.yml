@@ -2,14 +2,20 @@ name: Release
 
 on:
   push:
+    branches:
+      - "**"
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   package:
+    # A branch push publishes v0.1.0-<sha>. That tag matches v*, so ignore it
+    # here or the publish step would start this workflow again.
+    if: github.ref_type != 'tag' || !startsWith(github.ref_name, 'v0.1.0-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +47,14 @@ jobs:
           fi
 
       - name: Assemble release
-        run: python3 ai-agents/create_release.py --version "${GITHUB_REF_NAME}" --validated
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="v0.1.0-${GITHUB_SHA::7}"
+          fi
+          echo "RELEASE_VERSION=${version}" >> "$GITHUB_ENV"
+          python3 ai-agents/create_release.py --version "${version}" --validated
 
       - name: AI verify release
         run: python3 ai-agents/pipeline_verify.py --stage release
@@ -52,7 +65,13 @@ jobs:
         run: |
           shopt -s nullglob
           files=(build/*.tar.gz build/*.deb build/*.rpm)
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --notes-file "build/release/${GITHUB_REF_NAME}/release_notes.md" \
-            "${files[@]}"
+          version="${RELEASE_VERSION}"
+          notes="build/release/${version}/release_notes.md"
+          if gh release view "${version}" >/dev/null 2>&1; then
+            gh release upload "${version}" "${files[@]}" --clobber
+          else
+            gh release create "${version}" \
+              --title "${version}" \
+              --notes-file "${notes}" \
+              "${files[@]}"
+          fi
