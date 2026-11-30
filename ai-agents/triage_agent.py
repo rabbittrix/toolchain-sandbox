@@ -109,6 +109,13 @@ def _classify(text: str) -> tuple[str, str, str, float]:
             "A formatter or linter reported a file that breaks the style rules.",
             0.86,
         )
+    if "refusing to cut a release" in lowered:
+        return (
+            "package",
+            "The release gate is still closed.",
+            "Build, validation, or the package archive is not ready.",
+            0.9,
+        )
     if "failed " in lowered or "assertionerror" in lowered or "pytest" in lowered:
         return (
             "test",

@@ -4,13 +4,12 @@ Releases are git tags. The sandbox version in `src/CMakeLists.txt` (`project(...
 
 ## Day to day
 
-Every push and pull request runs `.github/workflows/ci.yml` on Ubuntu:
+Every push and pull request runs `.github/workflows/ci.yml` on Ubuntu, in release order:
 
-1. `bash packaging/scripts/build.sh`
-2. CTest (round-trip, shared library, golden regression)
-3. `black --check` and `flake8`
-4. `pytest`
-5. A smoke call of each AI agent
+1. `bash packaging/scripts/build.sh`, then the AI check that `tcs-compiler` exists.
+2. CTest, lit-style tests, lint, and pytest. The AI check then requires all four validation records.
+3. CPack, then the AI check that a `tcs-toolchain` archive is in `build/`.
+4. A smoke call of each AI agent.
 
 A failing CI run on the default branch triggers `.github/workflows/ai-triage.yml`, which comments with a diagnosis. `workflow_run` only fires from the workflow file on the default branch.
 
@@ -25,9 +24,16 @@ git push origin v0.1.0
 `.github/workflows/release.yml` then:
 
 1. Configures and builds the Release tree.
-2. Runs CPack for `TGZ` and `DEB`, and `RPM` when `rpmbuild` is installed.
-3. Runs `ai-agents/release_notes_generator.py` from the previous tag to `HEAD`.
-4. Creates a GitHub Release and uploads the archives.
+2. Runs CTest, lit, and pytest before anything is packaged.
+3. Runs CPack for `TGZ` and `DEB`, and `RPM` when `rpmbuild` is installed.
+4. Runs `ai-agents/create_release.py`, which writes notes, copies the archives, and writes a manifest under `build/release/<tag>/`.
+5. The AI check accepts that bundle, then the workflow creates a GitHub Release and uploads the archives.
+
+Locally, the same gate is the last command in the practice pipeline. It refuses to write the bundle until the compiler, the four validation checks, and a CPack archive are all present:
+
+```powershell
+python ai-agents\create_release.py --version v0.1.0
+```
 
 Conventional commit subjects are grouped into Breaking changes, Features, Fixes, Performance, Documentation, Tests, Internal, and Other. A subject that ends in `!`, or a body that contains `BREAKING CHANGE`, lands in Breaking changes.
 

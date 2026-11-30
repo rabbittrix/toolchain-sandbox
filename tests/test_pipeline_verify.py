@@ -41,3 +41,27 @@ def test_package_requires_an_archive(tmp_path: Path) -> None:
     accepted = pipeline_verify.verify("package", "CPack: Create package", 0, tmp_path)
     assert accepted["accepted"] is True
     assert "tcs-toolchain-0.1.0-Windows.tar.gz" in accepted["summary"]
+
+
+def test_validation_stays_open_until_every_check_passes(tmp_path: Path) -> None:
+    pipeline_verify.record_check(tmp_path, "lit", True)
+    partial = pipeline_verify.verify("validate", "PASS", 0, tmp_path)
+    assert partial["accepted"] is False
+    assert partial["partial"] is True
+    assert "ctest" in partial["summary"]
+    pipeline_verify.record_validation(tmp_path)
+    accepted = pipeline_verify.verify("validate", "PASS", 0, tmp_path)
+    assert accepted["accepted"] is True
+
+
+def test_release_requires_the_bundle(tmp_path: Path) -> None:
+    rejected = pipeline_verify.verify("release", "Release bundle", 0, tmp_path)
+    assert rejected["accepted"] is False
+    bundle = tmp_path / "build" / "release" / "v0.1.0"
+    bundle.mkdir(parents=True)
+    (bundle / "release_notes.md").write_text(
+        "# tcs-toolchain v0.1.0\n", encoding="utf-8"
+    )
+    (bundle / "manifest.json").write_text("{}\n", encoding="utf-8")
+    accepted = pipeline_verify.verify("release", "Release bundle", 0, tmp_path)
+    assert accepted["accepted"] is True

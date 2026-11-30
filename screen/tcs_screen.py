@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Practice pipeline. You type the build and package commands.
+"""Practice pipeline for the release and validation process.
 
-Each line is split into arguments and run without a shell. The accepted
-commands are cmake, cpack, ctest, python <script in this repo>, pytest,
-tcs-compiler, and tcs-run. After the command finishes, the AI stage checks
-the exit code, the log, and the artifact that stage is supposed to produce.
+You type each command. The order is build, validate, package, release.
+Each line is split into arguments and run without a shell. After it finishes,
+the AI stage checks the exit code, the log, and the artifact.
 """
 
 from __future__ import annotations
@@ -31,7 +30,13 @@ from tcs_sdk.utils import find_tool  # noqa: E402
 HOST = "127.0.0.1"
 PORT = 8765
 _LOCK = threading.Lock()
-_STATE = {"build": "waiting", "package": "waiting"}
+_STATE = {
+    "build": "waiting",
+    "validate": "waiting",
+    "package": "waiting",
+    "release": "waiting",
+}
+_GATES = ("build", "validate", "package", "release")
 _SCRIPTS = ("ai-agents", "tests", "devtools", "packaging", "screen")
 _TOOLS = {"cmake", "cpack", "ctest"}
 _BINS = {"tcs-compiler", "tcs-run"}
@@ -71,14 +76,14 @@ def stage_of(argv: list[str]) -> str:
 
     base = _name(argv[0])
     blob = " ".join(argv).replace("\\", "/").lower()
+    if "create_release.py" in blob:
+        return "release"
     if base == "cpack" or "package.sh" in blob:
         return "package"
     if base == "cmake":
         return "build"
-    if base in {"ctest", "pytest"} or any(
-        name in blob for name in ("run_lit.py", "run_regression.py", "tcs_cli.py")
-    ):
-        return "test"
+    if pipeline_verify.check_of(argv):
+        return "validate"
     return "tool"
 
 
@@ -129,15 +134,15 @@ def _under_scripts(path: Path) -> bool:
 
 
 def _pipeline() -> dict[str, str]:
-    build = _STATE["build"]
-    package = _STATE["package"]
-    if build == "accepted" and package == "accepted":
+    states = {name: _STATE[name] for name in _GATES}
+    if all(states[name] == "accepted" for name in _GATES):
         verify = "accepted"
-    elif "rejected" in (build, package):
+    elif any(state == "rejected" for state in states.values()):
         verify = "blocked"
     else:
         verify = "waiting"
-    return {"build": build, "package": package, "verify": verify}
+    states["verify"] = verify
+    return states
 
 
 def run_command(line: str) -> dict[str, object]:
@@ -163,6 +168,9 @@ def run_command(line: str) -> dict[str, object]:
             line, "The command timed out after 180 seconds.", 1, stage, verdict
         )
     output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    check = pipeline_verify.check_of(argv)
+    if stage == "validate" and check:
+        pipeline_verify.record_check(ROOT, check, proc.returncode == 0)
     verdict = pipeline_verify.verify(stage, output, proc.returncode, ROOT)
     return _result(line, output, proc.returncode, stage, verdict)
 
@@ -176,7 +184,10 @@ def _result(
 ) -> dict[str, object]:
     with _LOCK:
         if stage in _STATE:
-            _STATE[stage] = "accepted" if verdict["accepted"] else "rejected"
+            if verdict.get("partial"):
+                _STATE[stage] = "partial"
+            else:
+                _STATE[stage] = "accepted" if verdict["accepted"] else "rejected"
         pipeline = _pipeline()
     return {
         "command": line,
@@ -209,9 +220,10 @@ PAGE = """<!DOCTYPE html>
   li { margin: 10px 0; }
   code, input, pre { font: 13px/1.45 Consolas, monospace; }
   code { display: block; margin-top: 4px; color: #d6ffe4; white-space: pre-wrap; }
-  .chips { display: flex; gap: 8px; margin: 12px 0 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
   .chip { border: 1px solid #3b4c68; border-radius: 999px; padding: 4px 10px; color: #a9b4c4; }
   .chip.accepted { color: #9be7b5; border-color: #2f6b45; }
+  .chip.partial { color: #e7d39a; border-color: #7a6a32; }
   .chip.rejected, .chip.blocked { color: #ffb4b4; border-color: #7a3b3b; }
   #term {
     margin: 0 0 12px; min-height: 58vh; max-height: 70vh; overflow: auto;
@@ -232,10 +244,12 @@ PAGE = """<!DOCTYPE html>
 <body>
 <header>
   <h1>TCS pipeline</h1>
-  <p>Type the build command, then the package command. Each one runs as you typed it. The AI stage then reads that log and checks the artifact. The pipeline is accepted only when both stages are.</p>
+  <p>Type the release process in order: build, validate, package, release. Each command runs as you typed it. The AI stage checks that log and the artifact. The pipeline is accepted only when all four are.</p>
   <div class="chips">
     <span class="chip waiting" id="st-build">build · waiting</span>
+    <span class="chip waiting" id="st-validate">validate · waiting</span>
     <span class="chip waiting" id="st-package">package · waiting</span>
+    <span class="chip waiting" id="st-release">release · waiting</span>
     <span class="chip waiting" id="st-verify">AI verify · waiting</span>
   </div>
 </header>
@@ -245,8 +259,12 @@ PAGE = """<!DOCTYPE html>
     <ol>
       <li>Build<code>cmake -S src -B build
 cmake --build build --config Release</code></li>
+      <li>Validate<code>ctest --test-dir build -C Release --output-on-failure
+python tests/lit/run_lit.py
+python tests/regression/run_regression.py
+pytest -q</code></li>
       <li>Package<code>cpack --config build/CPackConfig.cmake -G TGZ -C Release</code></li>
-      <li>AI verify<code>runs on the log after every command</code></li>
+      <li>Release<code>python ai-agents/create_release.py --version v0.1.0</code></li>
     </ol>
   </section>
   <section>
@@ -262,7 +280,13 @@ Nothing runs until you do.</pre>
 <script>
 const term = document.getElementById("term");
 const input = document.getElementById("cmd");
-const chips = {build: document.getElementById("st-build"), package: document.getElementById("st-package"), verify: document.getElementById("st-verify")};
+const chips = {
+  build: document.getElementById("st-build"),
+  validate: document.getElementById("st-validate"),
+  package: document.getElementById("st-package"),
+  release: document.getElementById("st-release"),
+  verify: document.getElementById("st-verify")
+};
 let fresh = true;
 document.getElementById("cmdform").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -290,7 +314,7 @@ document.getElementById("cmdform").addEventListener("submit", async (event) => {
   }
   term.scrollTop = term.scrollHeight;
   if (payload.pipeline) {
-    for (const key of ["build", "package", "verify"]) {
+    for (const key of ["build", "validate", "package", "release", "verify"]) {
       const state = payload.pipeline[key];
       const label = key === "verify" ? "AI verify" : key;
       chips[key].textContent = label + " · " + state;
@@ -355,7 +379,7 @@ def main() -> None:
     url = f"http://{HOST}:{PORT}/"
     print(f"TCS pipeline at {url}", flush=True)
     print(
-        "Type the build command, then the package command. The AI stage checks each one.",
+        "Type build, validate, package, then release. The AI stage checks each one.",
         flush=True,
     )
     webbrowser.open(url)

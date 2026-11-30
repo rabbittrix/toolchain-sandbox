@@ -44,7 +44,7 @@ toolchain-sandbox/
 
 ## Practice screen
 
-The screen is a pipeline prompt. You type the build command and the package command yourself. After each one, the AI stage reads that log and checks the artifact. The pipeline is accepted only when both stages are.
+The screen is the release pipeline. You type build, then validation, then package, then the release command. After each one, the AI stage reads that log and checks the artifact. The pipeline is accepted only when all four stages are.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1

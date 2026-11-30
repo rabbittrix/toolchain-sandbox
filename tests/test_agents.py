@@ -30,6 +30,16 @@ collect2: error: ld returned 1 exit status
     assert report["category"] == "build"
 
 
+def test_heuristic_classifies_a_closed_release_gate() -> None:
+    log = (
+        "Refusing to cut a release.\n"
+        "- Validation still needs ctest, lit, regression, pytest.\n"
+    )
+    report = triage_agent.analyze_log(log)
+    assert report["category"] == "package"
+    assert "gate" in report["summary"].lower()
+
+
 def test_heuristic_classifies_lint() -> None:
     log = "sdk/tcs_sdk/compiler.py:10:1: F401 'os' imported but unused\n"
     report = triage_agent.analyze_log(log)

@@ -17,10 +17,21 @@ jobs:
           fetch-depth: 0
 
       - name: Install packaging tools
-        run: sudo apt-get update && sudo apt-get install -y cmake g++ python3 rpm
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ python3 python3-venv python3-pip rpm
 
       - name: Build
         run: bash packaging/scripts/build.sh
+
+      - name: Validate
+        run: |
+          ctest --test-dir build --output-on-failure
+          python3 tests/lit/run_lit.py
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -e sdk -r sdk/requirements.txt
+          pytest
+          python ai-agents/pipeline_verify.py --record-validation
 
       - name: CPack archives
         run: |
@@ -29,8 +40,11 @@ jobs:
             cpack --config build/CPackConfig.cmake -G RPM
           fi
 
-      - name: Release notes
-        run: python3 ai-agents/release_notes_generator.py --version "${GITHUB_REF_NAME}" --output release_notes.md
+      - name: Assemble release
+        run: python3 ai-agents/create_release.py --version "${GITHUB_REF_NAME}" --validated
+
+      - name: AI verify release
+        run: python3 ai-agents/pipeline_verify.py --stage release
 
       - name: GitHub release
         env:
@@ -40,5 +54,5 @@ jobs:
           files=(build/*.tar.gz build/*.deb build/*.rpm)
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
-            --notes-file release_notes.md \
+            --notes-file "build/release/${GITHUB_REF_NAME}/release_notes.md" \
             "${files[@]}"

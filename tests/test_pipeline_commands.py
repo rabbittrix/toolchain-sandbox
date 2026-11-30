@@ -29,4 +29,10 @@ def test_stages_match_the_command() -> None:
         tcs_screen.stage_of(["cpack", "--config", "build/CPackConfig.cmake"])
         == "package"
     )
-    assert tcs_screen.stage_of(["python", "tests/lit/run_lit.py"]) == "test"
+    assert tcs_screen.stage_of(["python", "tests/lit/run_lit.py"]) == "validate"
+    assert (
+        tcs_screen.stage_of(
+            ["python", "ai-agents/create_release.py", "--version", "v0.1.0"]
+        )
+        == "release"
+    )
