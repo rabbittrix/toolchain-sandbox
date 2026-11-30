@@ -1,0 +1,60 @@
+name: AI Triage
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  triage:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Collect failed logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run view "${{ github.event.workflow_run.id }}" \
+            --repo "${{ github.repository }}" \
+            --log-failed > failure.log || true
+
+      - name: Diagnose
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OLLAMA_HOST: ${{ vars.OLLAMA_HOST }}
+        run: |
+          python3 ai-agents/triage_agent.py \
+            --log failure.log \
+            --engine auto \
+            --format markdown \
+            --output comment.md
+
+      - name: Comment on the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          pulls = event.get("workflow_run", {}).get("pull_requests") or []
+          Path("pr_number.txt").write_text(str(pulls[0]["number"]) if pulls else "", encoding="utf-8")
+          PY
+          if [ -s pr_number.txt ]; then
+            gh pr comment "$(cat pr_number.txt)" --body-file comment.md
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${{ github.event.workflow_run.head_sha }}/comments" \
+              -f body="$(cat comment.md)"
+          fi

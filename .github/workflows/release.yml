@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ python3 rpm
+
+      - name: Build
+        run: bash packaging/scripts/build.sh
+
+      - name: CPack archives
+        run: |
+          cpack --config build/CPackConfig.cmake -G "TGZ;DEB"
+          if command -v rpmbuild >/dev/null 2>&1; then
+            cpack --config build/CPackConfig.cmake -G RPM
+          fi
+
+      - name: Release notes
+        run: python3 ai-agents/release_notes_generator.py --version "${GITHUB_REF_NAME}" --output release_notes.md
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(build/*.tar.gz build/*.deb build/*.rpm)
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file release_notes.md \
+            "${files[@]}"

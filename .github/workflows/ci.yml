@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ python3 python3-venv python3-pip
+
+      - name: Configure and build
+        run: bash packaging/scripts/build.sh
+
+      - name: CTest
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Python environment
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -e sdk -r sdk/requirements.txt
+
+      - name: Lint
+        run: |
+          . .venv/bin/activate
+          black --check conftest.py sdk devtools ai-agents tests
+          flake8 conftest.py sdk devtools ai-agents tests
+
+      - name: Pytest
+        run: |
+          . .venv/bin/activate
+          pytest
+
+      - name: Agent smoke checks
+        run: |
+          . .venv/bin/activate
+          python ai-agents/triage_agent.py --self-test
+          python ai-agents/test_case_generator.py --src src/compiler
+          python ai-agents/release_notes_generator.py --max-commits 5

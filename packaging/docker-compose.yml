@@ -1,0 +1,20 @@
+services:
+  runtime:
+    image: euclyd-toolchain:runtime
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+      target: runtime
+  dev:
+    image: euclyd-toolchain:dev
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+      target: dev
+    working_dir: /src
+    volumes:
+      - ..:/src
+    environment:
+      EUCLYD_HOME: /opt/euclyd
+    stdin_open: true
+    tty: true

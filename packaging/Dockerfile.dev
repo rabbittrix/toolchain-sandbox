@@ -1,0 +1,21 @@
+# Single-stage development image. The source tree stays in the image so the
+# toolchain can be rebuilt without a multi-stage cache.
+#   docker build -f packaging/Dockerfile.dev -t euclyd-toolchain:dev .
+
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake python3 python3-pip python3-venv \
+        git ca-certificates pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY . .
+RUN cmake -S src -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build -j"$(nproc)" \
+    && python3 -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install -e sdk -r sdk/requirements.txt
+ENV PATH="/workspace/build/bin:/opt/venv/bin:${PATH}" \
+    LD_LIBRARY_PATH="/workspace/build/lib" \
+    EUCLYD_HOME=/workspace/build
+CMD ["bash"]
