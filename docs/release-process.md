@@ -39,13 +39,13 @@ bash packaging/scripts/package.sh
 
 The script builds first, then `cpack -G "TGZ;DEB"` and adds `RPM` only if `rpmbuild` exists. Multi-config generators (Visual Studio) get `-C Release`.
 
-The Debian maintainer field and the package name `euclyd-toolchain` are set in `src/CMakeLists.txt`. Archives are named `euclyd-toolchain-<version>-<system>`.
+The Debian maintainer field and the package name `tcs-toolchain` are set in `src/CMakeLists.txt`. Archives are named `tcs-toolchain-<version>-<system>`.
 
 Install a tarball somewhere and point the SDK at it:
 
 ```bash
-tar -C "$HOME/euclyd" -xzf build/euclyd-toolchain-*.tar.gz
-export EUCLYD_HOME="$HOME/euclyd"
+tar -C "$HOME/tcs" -xzf build/tcs-toolchain-*.tar.gz
+export TCS_HOME="$HOME/tcs"
 ```
 
 The exact prefix inside the archive follows CPack's default (`/usr` on the DEB, and the install prefix layout for the tarball). `cmake --install build --prefix <dest>` is the direct way to see the layout without CPack.
@@ -58,7 +58,7 @@ To regenerate after an intentional format change:
 
 ```bash
 python tests/regression/run_regression.py --update
-euclyd-compiler --disassemble tests/regression/test_basic.expected
+tcs-compiler --disassemble tests/regression/test_basic.expected
 ```
 
 Commit the new `.expected` file in the same change as the compiler. The integration tests still check optimized and unoptimized execution against known tensors, so a golden update that silently changes results fails pytest.
@@ -68,8 +68,8 @@ Commit the new `.expected` file in the same change as the compiler. The integrat
 The runtime image is the artifact a validation lab would boot. The dev image is what an engineer uses to rebuild.
 
 ```bash
-docker build -f packaging/Dockerfile --target runtime -t euclyd-toolchain:runtime .
-docker build -f packaging/Dockerfile --target dev -t euclyd-toolchain:dev .
+docker build -f packaging/Dockerfile --target runtime -t tcs-toolchain:runtime .
+docker build -f packaging/Dockerfile --target dev -t tcs-toolchain:dev .
 ```
 
 `packaging/Dockerfile.dev` is the single-stage alternative. Compose builds both targets:

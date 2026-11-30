@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Configure and build the Euclyd toolchain. Works in Linux, macOS, and WSL.
+# Configure and build the TCS toolchain. Works in Linux, macOS, and WSL.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

@@ -1,4 +1,4 @@
-# Euclyd IR. Unoptimized and optimized images must execute to the same tensors.
+# TCS IR. Unoptimized and optimized images must execute to the same tensors.
 # Example: a=1,2,3,4  b=1,1,1,1  =>  c=3,5,7,9
 model test_basic
 

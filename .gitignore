@@ -1,9 +1,10 @@
 build/
+screen/work/
 dist/
 install-test/
-euclyd-toolchain-*.tar.gz
-euclyd-toolchain-*.deb
-euclyd-toolchain-*.rpm
+tcs-toolchain-*.tar.gz
+tcs-toolchain-*.deb
+tcs-toolchain-*.rpm
 .venv/
 venv/
 __pycache__/

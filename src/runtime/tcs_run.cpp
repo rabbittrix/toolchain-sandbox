@@ -1,4 +1,4 @@
-#include "euclyd/runtime.hpp"
+#include "tcs/runtime.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -11,12 +11,12 @@
 namespace {
 
 const char* kUsage =
-    "euclyd-run — execute a compiled Euclyd .bin image\n"
+    "tcs-run — execute a compiled TCS .bin image\n"
     "\n"
     "Usage:\n"
-    "  euclyd-run <file.bin> [--set name=v1,v2,...]... [--json]\n"
-    "  euclyd-run --version\n"
-    "  euclyd-run --help\n"
+    "  tcs-run <file.bin> [--set name=v1,v2,...]... [--json]\n"
+    "  tcs-run --version\n"
+    "  tcs-run --help\n"
     "\n"
     "Inputs that are not set run as zeros. Values must match the declared length.\n";
 
@@ -77,7 +77,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (arg == "--version") {
-            std::cout << "euclyd-run " << euclyd_version() << "\n";
+            std::cout << "tcs-run " << tcs_version() << "\n";
             return 0;
         }
         if (arg == "--json") {
@@ -86,25 +86,25 @@ int main(int argc, char** argv) {
         }
         if (arg == "--set") {
             if (i + 1 >= argc) {
-                std::cerr << "euclyd-run: --set needs name=v1,v2,...\n";
+                std::cerr << "tcs-run: --set needs name=v1,v2,...\n";
                 return 1;
             }
             Binding binding;
             std::string error;
             if (!parse_binding(argv[++i], binding, error)) {
-                std::cerr << "euclyd-run: " << error << "\n";
+                std::cerr << "tcs-run: " << error << "\n";
                 return 1;
             }
             bindings.push_back(std::move(binding));
             continue;
         }
         if (!arg.empty() && arg[0] == '-') {
-            std::cerr << "euclyd-run: unknown option " << arg << "\n";
+            std::cerr << "tcs-run: unknown option " << arg << "\n";
             usage();
             return 1;
         }
         if (!path.empty()) {
-            std::cerr << "euclyd-run: unexpected argument " << arg << "\n";
+            std::cerr << "tcs-run: unexpected argument " << arg << "\n";
             return 1;
         }
         path = arg;
@@ -114,15 +114,15 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    EuclydModel* model = nullptr;
-    const int loaded = euclyd_load(path.c_str(), &model);
+    TCSModel* model = nullptr;
+    const int loaded = tcs_load(path.c_str(), &model);
     if (loaded != 0) {
-        std::cerr << "euclyd-run: " << euclyd_last_error(nullptr) << "\n";
+        std::cerr << "tcs-run: " << tcs_last_error(nullptr) << "\n";
         return 2;
     }
 
-    const int input_count = euclyd_input_count(model);
-    const int output_count = euclyd_output_count(model);
+    const int input_count = tcs_input_count(model);
+    const int output_count = tcs_output_count(model);
     std::vector<std::vector<float>> input_storage(static_cast<std::size_t>(input_count));
     std::vector<const float*> input_ptrs(static_cast<std::size_t>(input_count), nullptr);
     std::vector<std::string> input_names(static_cast<std::size_t>(input_count));
@@ -131,7 +131,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < input_count; ++i) {
         const char* name = nullptr;
         std::uint32_t length = 0;
-        euclyd_input_info(model, i, &name, &length);
+        tcs_input_info(model, i, &name, &length);
         input_names[static_cast<std::size_t>(i)] = name != nullptr ? name : "";
         input_storage[static_cast<std::size_t>(i)].assign(length, 0.f);
     }
@@ -144,21 +144,21 @@ int main(int argc, char** argv) {
             }
         }
         if (found < 0) {
-            std::cerr << "euclyd-run: unknown input '" << binding.name << "'\n";
-            euclyd_free(model);
+            std::cerr << "tcs-run: unknown input '" << binding.name << "'\n";
+            tcs_free(model);
             return 2;
         }
         if (seen[static_cast<std::size_t>(found)]) {
-            std::cerr << "euclyd-run: input '" << binding.name << "' set more than once\n";
-            euclyd_free(model);
+            std::cerr << "tcs-run: input '" << binding.name << "' set more than once\n";
+            tcs_free(model);
             return 2;
         }
         seen[static_cast<std::size_t>(found)] = 1;
         if (binding.values.size() != input_storage[static_cast<std::size_t>(found)].size()) {
-            std::cerr << "euclyd-run: input '" << binding.name << "' expects "
+            std::cerr << "tcs-run: input '" << binding.name << "' expects "
                       << input_storage[static_cast<std::size_t>(found)].size() << " values, got "
                       << binding.values.size() << "\n";
-            euclyd_free(model);
+            tcs_free(model);
             return 2;
         }
         input_storage[static_cast<std::size_t>(found)] = binding.values;
@@ -173,17 +173,17 @@ int main(int argc, char** argv) {
     for (int i = 0; i < output_count; ++i) {
         const char* name = nullptr;
         std::uint32_t length = 0;
-        euclyd_output_info(model, i, &name, &length);
+        tcs_output_info(model, i, &name, &length);
         output_names[static_cast<std::size_t>(i)] = name != nullptr ? name : "";
         output_storage[static_cast<std::size_t>(i)].assign(length, 0.f);
         output_ptrs[static_cast<std::size_t>(i)] = output_storage[static_cast<std::size_t>(i)].data();
     }
 
-    const int ran = euclyd_run(model, input_ptrs.empty() ? nullptr : input_ptrs.data(),
+    const int ran = tcs_run(model, input_ptrs.empty() ? nullptr : input_ptrs.data(),
                                output_ptrs.empty() ? nullptr : output_ptrs.data());
     if (ran != 0) {
-        std::cerr << "euclyd-run: " << euclyd_last_error(model) << "\n";
-        euclyd_free(model);
+        std::cerr << "tcs-run: " << tcs_last_error(model) << "\n";
+        tcs_free(model);
         return 2;
     }
 
@@ -213,6 +213,6 @@ int main(int argc, char** argv) {
             std::cout << "\n";
         }
     }
-    euclyd_free(model);
+    tcs_free(model);
     return 0;
 }

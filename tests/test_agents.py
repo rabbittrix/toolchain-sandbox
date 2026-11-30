@@ -23,7 +23,7 @@ FAILED sdk/tests/test_runtime.py::test_basic - AssertionError: assert [1] == [2]
 
 def test_heuristic_classifies_a_link_error() -> None:
     log = """\
-/usr/bin/ld: runtime.cpp:(.text+0x10): undefined reference to `euclyd_version'
+/usr/bin/ld: runtime.cpp:(.text+0x10): undefined reference to `tcs_version'
 collect2: error: ld returned 1 exit status
 """
     report = triage_agent.analyze_log(log)
@@ -31,7 +31,7 @@ collect2: error: ld returned 1 exit status
 
 
 def test_heuristic_classifies_lint() -> None:
-    log = "sdk/euclyd_sdk/compiler.py:10:1: F401 'os' imported but unused\n"
+    log = "sdk/tcs_sdk/compiler.py:10:1: F401 'os' imported but unused\n"
     report = triage_agent.analyze_log(log)
     assert report["category"] == "lint"
 

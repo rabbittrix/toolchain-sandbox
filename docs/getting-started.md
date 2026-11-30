@@ -28,7 +28,7 @@ cmake -S src -B build
 cmake --build build --config Release
 ```
 
-The compiler and runner are `build/bin/euclyd-compiler` on single-config generators and `build/bin/Release/euclyd-compiler.exe` with Visual Studio.
+The compiler and runner are `build/bin/tcs-compiler` on single-config generators and `build/bin/Release/tcs-compiler.exe` with Visual Studio.
 
 ## 3. Install the SDK
 
@@ -43,8 +43,8 @@ PowerShell uses `.\.venv\Scripts\Activate.ps1` and `python -m venv .venv`.
 ## 4. Compile and run the sample
 
 ```bash
-euclyd-compiler tests/regression/test_basic.model -o /tmp/test_basic.bin
-euclyd-run /tmp/test_basic.bin --set a=1,2,3,4 --set b=1,1,1,1
+tcs-compiler tests/regression/test_basic.model -o /tmp/test_basic.bin
+tcs-run /tmp/test_basic.bin --set a=1,2,3,4 --set b=1,1,1,1
 ```
 
 Expected text:
@@ -60,7 +60,7 @@ c = 3 5 7 9
 ```bash
 ctest --test-dir build --output-on-failure
 pytest
-python devtools/euclyd_cli.py test
+python devtools/tcs_cli.py test
 ```
 
 On a Visual Studio build, add `-C Release` to `ctest`.
@@ -68,11 +68,11 @@ On a Visual Studio build, add `-C Release` to `ctest`.
 ## 6. Optional: a clean install prefix
 
 ```bash
-cmake --install build --prefix "$HOME/euclyd" --config Release
-export EUCLYD_HOME="$HOME/euclyd"
-export PATH="$EUCLYD_HOME/bin:$PATH"
+cmake --install build --prefix "$HOME/tcs" --config Release
+export TCS_HOME="$HOME/tcs"
+export PATH="$TCS_HOME/bin:$PATH"
 ```
 
-The SDK looks at `EUCLYD_HOME/bin` before the build tree.
+The SDK looks at `TCS_HOME/bin` before the build tree.
 
 Next: [architecture.md](architecture.md) for the file format, then [release-process.md](release-process.md) for packages and tags.

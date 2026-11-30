@@ -26,6 +26,9 @@ jobs:
       - name: CTest
         run: ctest --test-dir build --output-on-failure
 
+      - name: Lit-style tests
+        run: python3 tests/lit/run_lit.py
+
       - name: Python environment
         run: |
           python3 -m venv .venv

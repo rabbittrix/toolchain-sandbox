@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-namespace euclyd {
+namespace tcs {
 
 struct OptStats {
     std::size_t removed_identity = 0;
@@ -16,4 +16,4 @@ struct OptStats {
 // Sets kFlagOptimized on the module.
 OptStats optimize(Module& module);
 
-}  // namespace euclyd
+}  // namespace tcs

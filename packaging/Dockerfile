@@ -1,4 +1,4 @@
-# Multi-stage image for the Euclyd toolchain sandbox.
+# Multi-stage image for the TCS toolchain sandbox.
 #   docker build -f packaging/Dockerfile --target runtime .
 #   docker build -f packaging/Dockerfile --target dev .
 # The default final stage is the development image.
@@ -14,17 +14,17 @@ COPY tests ./tests
 COPY LICENSE README.md ./
 RUN cmake -S src -B /tmp/build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build /tmp/build -j"$(nproc)" \
-    && cmake --install /tmp/build --prefix /opt/euclyd
+    && cmake --install /tmp/build --prefix /opt/tcs
 
 FROM ubuntu:24.04 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /opt/euclyd /opt/euclyd
-ENV PATH="/opt/euclyd/bin:${PATH}" \
-    LD_LIBRARY_PATH="/opt/euclyd/lib" \
-    EUCLYD_HOME=/opt/euclyd
+COPY --from=builder /opt/tcs /opt/tcs
+ENV PATH="/opt/tcs/bin:${PATH}" \
+    LD_LIBRARY_PATH="/opt/tcs/lib" \
+    TCS_HOME=/opt/tcs
 WORKDIR /work
-ENTRYPOINT ["euclyd-compiler"]
+ENTRYPOINT ["tcs-compiler"]
 
 FROM ubuntu:24.04 AS dev
 ENV DEBIAN_FRONTEND=noninteractive
@@ -32,7 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake python3 python3-pip python3-venv \
         git ca-certificates pkg-config \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /opt/euclyd /opt/euclyd
+COPY --from=builder /opt/tcs /opt/tcs
 WORKDIR /src
 COPY src ./src
 COPY sdk ./sdk
@@ -45,7 +45,7 @@ COPY packaging/scripts ./packaging/scripts
 RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install -e sdk -r sdk/requirements.txt
-ENV PATH="/opt/euclyd/bin:/opt/venv/bin:${PATH}" \
-    LD_LIBRARY_PATH="/opt/euclyd/lib" \
-    EUCLYD_HOME=/opt/euclyd
+ENV PATH="/opt/tcs/bin:/opt/venv/bin:${PATH}" \
+    LD_LIBRARY_PATH="/opt/tcs/lib" \
+    TCS_HOME=/opt/tcs
 CMD ["bash"]

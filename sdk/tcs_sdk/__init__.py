@@ -1,10 +1,10 @@
-"""Python SDK for the Euclyd compiler toolchain sandbox."""
+"""Python SDK for the TCS compiler toolchain sandbox."""
 
-from euclyd_sdk.compiler import CompileError, CompileResult, compile_model
-from euclyd_sdk.runtime import RunError, RunResult, run_model
-from euclyd_sdk.utils import (
+from tcs_sdk.compiler import CompileError, CompileResult, compile_model
+from tcs_sdk.runtime import RunError, RunResult, run_model
+from tcs_sdk.utils import (
     BinaryHeader,
-    EuclydError,
+    TcsError,
     ToolError,
     find_tool,
     read_header,
@@ -16,7 +16,7 @@ __all__ = [
     "BinaryHeader",
     "CompileError",
     "CompileResult",
-    "EuclydError",
+    "TcsError",
     "RunError",
     "RunResult",
     "ToolError",

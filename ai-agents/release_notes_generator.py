@@ -37,9 +37,7 @@ def generate_release_notes(
 
     label = version or os.environ.get("GITHUB_REF_NAME") or "unreleased"
     if _git(repo, ["rev-parse", "--is-inside-work-tree"]) is None:
-        return (
-            f"# euclyd-toolchain {label}\n\nGit history is not available in `{repo}`.\n"
-        )
+        return f"# tcs-toolchain {label}\n\nGit history is not available in `{repo}`.\n"
 
     baseline = since
     if baseline is None:
@@ -61,7 +59,7 @@ def generate_release_notes(
                 continue
             buckets[_bucket(subject, body)].append(subject)
 
-    lines = [f"# euclyd-toolchain {label}", ""]
+    lines = [f"# tcs-toolchain {label}", ""]
     if baseline:
         lines.append(f"Changes since `{baseline}`.")
     else:

@@ -11,12 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk"))
 
-from euclyd_sdk.compiler import CompileError, compile_model  # noqa: E402
+from tcs_sdk.compiler import CompileError, compile_model  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compiler", type=Path, help="Path to euclyd-compiler.")
+    parser.add_argument("--compiler", type=Path, help="Path to tcs-compiler.")
     parser.add_argument(
         "--update",
         action="store_true",

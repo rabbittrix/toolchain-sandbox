@@ -18,10 +18,10 @@ for extra in (ROOT / "sdk", ROOT / "devtools", ROOT / "ai-agents"):
 def compiler_path() -> Path:
     """Path to the built compiler, or skip when the tree has not been built."""
 
-    from euclyd_sdk.utils import find_tool
+    from tcs_sdk.utils import find_tool
 
     try:
-        return find_tool("euclyd-compiler")
+        return find_tool("tcs-compiler")
     except FileNotFoundError as exc:
         pytest.skip(str(exc))
 
@@ -30,9 +30,9 @@ def compiler_path() -> Path:
 def runner_path() -> Path:
     """Path to the built runtime driver, or skip when it is absent."""
 
-    from euclyd_sdk.utils import find_tool
+    from tcs_sdk.utils import find_tool
 
     try:
-        return find_tool("euclyd-run")
+        return find_tool("tcs-run")
     except FileNotFoundError as exc:
         pytest.skip(str(exc))

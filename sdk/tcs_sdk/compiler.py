@@ -1,4 +1,4 @@
-"""Python wrapper around the ``euclyd-compiler`` executable."""
+"""Python wrapper around the ``tcs-compiler`` executable."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from euclyd_sdk.utils import ToolError, find_tool
+from tcs_sdk.utils import ToolError, find_tool
 
 
 class CompileError(ToolError):
@@ -43,7 +43,7 @@ def compile_model(
     output_path = Path(output)
     if not source_path.is_file():
         raise FileNotFoundError(f"model not found: {source_path}")
-    tool = Path(compiler) if compiler is not None else find_tool("euclyd-compiler")
+    tool = Path(compiler) if compiler is not None else find_tool("tcs-compiler")
     argv = [str(tool), str(source_path), "-o", str(output_path)]
     if optimize:
         argv.append("--optimize")

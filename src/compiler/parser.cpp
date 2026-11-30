@@ -10,7 +10,7 @@
 #include <sstream>
 #include <unordered_map>
 
-namespace euclyd {
+namespace tcs {
 namespace {
 
 std::vector<std::string> tokenize(const std::string& line) {
@@ -346,4 +346,4 @@ Status load_model_file(const std::string& path, Module& module) {
     return parse_model_text(path, buffer.str(), module);
 }
 
-}  // namespace euclyd
+}  // namespace tcs

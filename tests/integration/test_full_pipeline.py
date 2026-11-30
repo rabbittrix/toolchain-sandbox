@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from euclyd_sdk.compiler import CompileError, compile_model
-from euclyd_sdk.runtime import run_model
-from euclyd_sdk.utils import BinaryHeader, read_header
+from tcs_sdk.compiler import CompileError, compile_model
+from tcs_sdk.runtime import run_model
+from tcs_sdk.utils import BinaryHeader, read_header
 
 
 def _build(

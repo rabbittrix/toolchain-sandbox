@@ -3,12 +3,12 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "euclyd-sdk"
+name = "tcs-sdk"
 version = "0.1.0"
-description = "Python SDK for the Euclyd compiler toolchain sandbox"
+description = "Python SDK for the TCS compiler toolchain sandbox"
 requires-python = ">=3.10"
 license = "MIT"
-authors = [{name = "Euclyd Sandbox"}]
+authors = [{name = "TCS Sandbox"}]
 dependencies = []
 
 [project.optional-dependencies]
@@ -17,7 +17,7 @@ dev = ["click>=8.1", "pytest>=8.0", "black>=24.8", "flake8>=7.1"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["euclyd_sdk*"]
+include = ["tcs_sdk*"]
 
 [tool.setuptools.package-data]
-euclyd_sdk = ["py.typed"]
+tcs_sdk = ["py.typed"]

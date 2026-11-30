@@ -7,7 +7,7 @@
 #include <sstream>
 #include <utility>
 
-namespace euclyd {
+namespace tcs {
 namespace {
 
 bool host_little_endian() {
@@ -347,7 +347,7 @@ Status read_binary(std::istream& in, Module& module) {
         }
     }
     if (std::memcmp(magic, kMagic, 4) != 0) {
-        return Err("bad magic (expected ECLD)");
+        return Err("bad magic (expected TCSD)");
     }
     std::uint16_t version = 0;
     std::uint16_t flags = 0;
@@ -463,7 +463,7 @@ Status read_binary(std::istream& in, Module& module) {
 
 std::string disassemble(const Module& module) {
     std::ostringstream out;
-    out << "; euclyd bin v" << kFormatVersion << "\n";
+    out << "; tcs bin v" << kFormatVersion << "\n";
     out << "model " << module.name << "\n";
     out << "flags 0x" << std::hex << std::setw(4) << std::setfill('0') << module.flags << std::dec
         << std::setfill(' ') << "\n";
@@ -490,4 +490,4 @@ std::string disassemble(const Module& module) {
     return out.str();
 }
 
-}  // namespace euclyd
+}  // namespace tcs

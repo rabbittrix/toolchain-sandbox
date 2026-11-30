@@ -14,7 +14,7 @@ _SDK = _ROOT / "sdk"
 if str(_SDK) not in sys.path:
     sys.path.insert(0, str(_SDK))
 
-from euclyd_sdk.utils import ToolError, find_tool  # noqa: E402
+from tcs_sdk.utils import ToolError, find_tool  # noqa: E402
 
 
 @dataclass
@@ -85,9 +85,9 @@ def profile_model(
     """Time one compilation and ``repeats`` executions of the resulting image."""
 
     compiler_path = (
-        Path(compiler) if compiler is not None else find_tool("euclyd-compiler")
+        Path(compiler) if compiler is not None else find_tool("tcs-compiler")
     )
-    runner_path = Path(runner) if runner is not None else find_tool("euclyd-run")
+    runner_path = Path(runner) if runner is not None else find_tool("tcs-run")
     compile_argv = [str(compiler_path), str(source), "-o", str(output)]
     if optimize:
         compile_argv.append("--optimize")

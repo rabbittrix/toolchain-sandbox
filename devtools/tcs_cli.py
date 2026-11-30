@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Developer CLI for the Euclyd toolchain sandbox."""
+"""Developer CLI for the TCS toolchain sandbox."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ _SDK = _ROOT / "sdk"
 if str(_SDK) not in sys.path:
     sys.path.insert(0, str(_SDK))
 
-from euclyd_sdk import __version__, compile_model, run_model  # noqa: E402
-from euclyd_sdk.utils import EuclydError, project_root  # noqa: E402
+from tcs_sdk import __version__, compile_model, run_model  # noqa: E402
+from tcs_sdk.utils import TcsError, project_root  # noqa: E402
 from profiler import profile_model  # noqa: E402
 
 
@@ -25,9 +25,9 @@ def _fail(exc: Exception) -> None:
 
 
 @click.group()
-@click.version_option(__version__, prog_name="euclyd")
+@click.version_option(__version__, prog_name="tcs")
 def cli() -> None:
-    """Compile, run, profile, and test Euclyd models."""
+    """Compile, run, profile, and test TCS models."""
 
 
 @cli.command("compile")
@@ -39,7 +39,7 @@ def compile_cmd(model: Path, output: Path, optimize: bool) -> None:
 
     try:
         result = compile_model(model, output, optimize=optimize)
-    except (EuclydError, FileNotFoundError) as exc:
+    except (TcsError, FileNotFoundError) as exc:
         _fail(exc)
     click.echo(f"wrote {result.output}")
 
@@ -54,7 +54,7 @@ def run_cmd(binary: Path, bindings: tuple[str, ...], as_json: bool) -> None:
     try:
         inputs = _parse_bindings(bindings)
         result = run_model(binary, inputs)
-    except (EuclydError, FileNotFoundError, ValueError) as exc:
+    except (TcsError, FileNotFoundError, ValueError) as exc:
         _fail(exc)
     if as_json:
         click.echo(json.dumps(result.outputs))
@@ -90,7 +90,7 @@ def profile_cmd(
             optimize=optimize,
             repeats=repeat,
         )
-    except (EuclydError, FileNotFoundError, ValueError) as exc:
+    except (TcsError, FileNotFoundError, ValueError) as exc:
         _fail(exc)
     click.echo(json.dumps(report, indent=2))
 

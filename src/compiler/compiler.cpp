@@ -11,24 +11,24 @@
 namespace {
 
 const char* kUsage =
-    "euclyd-compiler — compile a Euclyd .model file to a .bin image\n"
+    "tcs-compiler — compile a TCS .model file to a .bin image\n"
     "\n"
     "Usage:\n"
-    "  euclyd-compiler <input.model> -o <output.bin> [--optimize] [--dump] [--verbose]\n"
-    "  euclyd-compiler --disassemble <file.bin>\n"
-    "  euclyd-compiler --version\n"
-    "  euclyd-compiler --help\n"
+    "  tcs-compiler <input.model> -o <output.bin> [--optimize] [--dump] [--verbose]\n"
+    "  tcs-compiler --disassemble <file.bin>\n"
+    "  tcs-compiler --version\n"
+    "  tcs-compiler --help\n"
     "\n"
     "  --optimize, -O   Run identity elimination and dead-code elimination\n"
     "  --dump           Print the image disassembly to stdout\n"
     "  --verbose, -v    Print optimization stats on stderr\n";
 
 [[noreturn]] void die(const std::string& message) {
-    std::cerr << "euclyd-compiler: " << message << "\n";
+    std::cerr << "tcs-compiler: " << message << "\n";
     std::exit(1);
 }
 
-bool write_file(const std::filesystem::path& output, const euclyd::Module& module, std::string& error) {
+bool write_file(const std::filesystem::path& output, const tcs::Module& module, std::string& error) {
     const std::filesystem::path parent = output.parent_path();
     if (!parent.empty()) {
         std::error_code ec;
@@ -45,7 +45,7 @@ bool write_file(const std::filesystem::path& output, const euclyd::Module& modul
             error = "cannot open " + temp.string();
             return false;
         }
-        const euclyd::Status status = euclyd::write_binary(module, out);
+        const tcs::Status status = tcs::write_binary(module, out);
         out.close();
         if (!status.ok) {
             std::filesystem::remove(temp);
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (show_version) {
-        std::cout << "euclyd-compiler " << EUCLYD_VERSION << "\n";
+        std::cout << "tcs-compiler " << TCS_VERSION << "\n";
         return 0;
     }
     if (input.empty()) {
@@ -126,12 +126,12 @@ int main(int argc, char** argv) {
         if (!in) {
             die("cannot open " + input);
         }
-        euclyd::Module module;
-        const euclyd::Status status = euclyd::read_binary(in, module);
+        tcs::Module module;
+        const tcs::Status status = tcs::read_binary(in, module);
         if (!status.ok) {
             die(status.message);
         }
-        std::cout << euclyd::disassemble(module);
+        std::cout << tcs::disassemble(module);
         return 0;
     }
 
@@ -139,18 +139,18 @@ int main(int argc, char** argv) {
         die("missing -o <output.bin>\n\n" + std::string(kUsage));
     }
 
-    euclyd::Module module;
-    const euclyd::Status parsed = euclyd::load_model_file(input, module);
+    tcs::Module module;
+    const tcs::Status parsed = tcs::load_model_file(input, module);
     if (!parsed.ok) {
         die(parsed.message);
     }
     if (optimize) {
-        const euclyd::OptStats stats = euclyd::optimize(module);
+        const tcs::OptStats stats = tcs::optimize(module);
         if (verbose) {
             std::cerr << "optimize: removed " << stats.removed_identity << " identity, " << stats.removed_dead
                       << " dead, " << stats.removed_symbols << " symbols\n";
         }
-        const euclyd::Status checked = euclyd::validate(module);
+        const tcs::Status checked = tcs::validate(module);
         if (!checked.ok) {
             die(checked.message);
         }
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         die(error);
     }
     if (dump) {
-        std::cout << euclyd::disassemble(module);
+        std::cout << tcs::disassemble(module);
     }
     return 0;
 }

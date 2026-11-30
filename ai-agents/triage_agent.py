@@ -41,8 +41,8 @@ _FIXES = {
         "On a host without rpmbuild, package TGZ and DEB and skip RPM.",
     ],
     "runtime": [
-        "Run euclyd-run under a debugger on the image from the failing test.",
-        "Validate the image with euclyd-compiler --disassemble.",
+        "Run tcs-run under a debugger on the image from the failing test.",
+        "Validate the image with tcs-compiler --disassemble.",
     ],
     "unknown": [
         "Reproduce the failing command from the last 50 log lines.",

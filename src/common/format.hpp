@@ -7,7 +7,7 @@
 
 // On-disk model image, little-endian, version 1.
 //
-//   [0:4]   magic "ECLD"
+//   [0:4]   magic "TCSD"
 //   [4:6]   version u16          (1)
 //   [6:8]   flags u16            (bit 0 = optimized)
 //   [8:10]  symbol_count u16
@@ -32,11 +32,11 @@
 // Elementwise add/sub/mul broadcast a length-1 operand. sum writes the
 // reduction to dst[0] and zeros the rest. Lengths are float32 elements.
 
-namespace euclyd {
+namespace tcs {
 
 constexpr std::uint16_t kFormatVersion = 1;
 constexpr std::uint16_t kFlagOptimized = 0x1;
-constexpr char kMagic[4] = {'E', 'C', 'L', 'D'};
+constexpr char kMagic[4] = {'T', 'C', 'S', 'D'};
 constexpr std::size_t kMaxSymbols = 65535;
 constexpr std::size_t kMaxOps = 65535;
 constexpr std::uint16_t kMaxLength = 4096;
@@ -103,4 +103,4 @@ Status write_binary(const Module& module, std::ostream& out);
 Status read_binary(std::istream& in, Module& module);
 std::string disassemble(const Module& module);
 
-}  // namespace euclyd
+}  // namespace tcs

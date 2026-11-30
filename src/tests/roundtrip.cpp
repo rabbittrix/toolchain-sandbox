@@ -1,4 +1,4 @@
-#include "euclyd/runtime.hpp"
+#include "tcs/runtime.hpp"
 #include "format.hpp"
 
 #include <cmath>
@@ -17,29 +17,29 @@ int fail(const std::string& message) {
 }  // namespace
 
 int main() {
-    euclyd::Module module;
+    tcs::Module module;
     module.name = "add_one";
-    module.symbols.push_back(euclyd::Symbol{"a", euclyd::SymbolKind::Input, 2, {}});
-    module.symbols.push_back(euclyd::Symbol{"c", euclyd::SymbolKind::Output, 2, {}});
-    module.symbols.push_back(euclyd::Symbol{"one", euclyd::SymbolKind::Const, 1, {1.f}});
-    module.ops.push_back(euclyd::Op{euclyd::Opcode::Add, 1, 0, 2});
+    module.symbols.push_back(tcs::Symbol{"a", tcs::SymbolKind::Input, 2, {}});
+    module.symbols.push_back(tcs::Symbol{"c", tcs::SymbolKind::Output, 2, {}});
+    module.symbols.push_back(tcs::Symbol{"one", tcs::SymbolKind::Const, 1, {1.f}});
+    module.ops.push_back(tcs::Op{tcs::Opcode::Add, 1, 0, 2});
 
-    const std::filesystem::path path = std::filesystem::temp_directory_path() / "euclyd-roundtrip.bin";
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "tcs-roundtrip.bin";
     {
         std::ofstream out(path, std::ios::binary);
         if (!out) {
             return fail("cannot write temp image");
         }
-        const euclyd::Status status = euclyd::write_binary(module, out);
+        const tcs::Status status = tcs::write_binary(module, out);
         if (!status.ok) {
             return fail(status.message);
         }
     }
 
-    euclyd::Module loaded;
+    tcs::Module loaded;
     {
         std::ifstream in(path, std::ios::binary);
-        const euclyd::Status status = euclyd::read_binary(in, loaded);
+        const tcs::Status status = tcs::read_binary(in, loaded);
         if (!status.ok) {
             return fail(status.message);
         }
@@ -51,25 +51,25 @@ int main() {
         return fail("const literal changed");
     }
 
-    EuclydModel* model_handle = nullptr;
-    if (euclyd_load(path.string().c_str(), &model_handle) != 0) {
-        return fail(euclyd_last_error(nullptr));
+    TCSModel* model_handle = nullptr;
+    if (tcs_load(path.string().c_str(), &model_handle) != 0) {
+        return fail(tcs_last_error(nullptr));
     }
     const float input[2] = {10.f, 20.f};
     float output[2] = {0.f, 0.f};
     const float* inputs[] = {input};
     float* outputs[] = {output};
-    if (euclyd_run(model_handle, inputs, outputs) != 0) {
-        const std::string message = euclyd_last_error(model_handle);
-        euclyd_free(model_handle);
+    if (tcs_run(model_handle, inputs, outputs) != 0) {
+        const std::string message = tcs_last_error(model_handle);
+        tcs_free(model_handle);
         return fail(message);
     }
-    euclyd_free(model_handle);
+    tcs_free(model_handle);
     std::filesystem::remove(path);
     if (output[0] != 11.f || output[1] != 21.f) {
         return fail("add_one produced the wrong tensor");
     }
-    const char* version = euclyd_version();
+    const char* version = tcs_version();
     if (version == nullptr || version[0] == '\0') {
         return fail("missing version");
     }

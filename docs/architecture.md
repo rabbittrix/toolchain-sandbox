@@ -1,13 +1,13 @@
 # Architecture
 
-Euclyd compiles a text program to a little-endian image and interprets that image. The compiler and the runtime share one reader and writer (`src/common/format.cpp`) so a byte the compiler emits is a byte the runtime accepts.
+TCS compiles a text program to a little-endian image and interprets that image. The compiler and the runtime share one reader and writer (`src/common/format.cpp`) so a byte the compiler emits is a byte the runtime accepts.
 
 ## Pipeline
 
-1. `euclyd-compiler` parses `.model` text into symbols and ops.
+1. `tcs-compiler` parses `.model` text into symbols and ops.
 2. With `--optimize`, it deletes identity ops, then dead ops, then unreferenced temps and constants. Inputs and outputs stay, because they are the model's ABI.
 3. The image is written to a temporary file and renamed into place, so a failed compile does not leave a half-written golden.
-4. `euclyd-run` (or `euclyd_load` / `euclyd_run` in the library) allocates one float buffer per symbol, copies inputs, executes ops in order, and copies outputs.
+4. `tcs-run` (or `tcs_load` / `tcs_run` in the library) allocates one float buffer per symbol, copies inputs, executes ops in order, and copies outputs.
 
 Images contain no timestamps, paths, or padding, so two compiles of the same source produce the same bytes.
 
@@ -33,7 +33,7 @@ All integers are little-endian.
 
 | Offset | Field |
 | --- | --- |
-| 0 | magic `ECLD` |
+| 0 | magic `TCSD` |
 | 4 | version `u16` = 1 |
 | 6 | flags `u16`, bit 0 = optimized |
 | 8 | symbol count `u16` |
@@ -46,7 +46,7 @@ Each symbol is `kind u8`, `reserved u8 = 0`, `length u16`, `name length u16`, na
 
 Each op is 8 bytes: `opcode u8`, `arity u8`, `dst u16`, `src0 u16`, `src1 u16`. Opcodes are 1 add, 2 sub, 3 mul, 4 relu, 5 neg, 6 sum. Unary ops store `src1` as 0.
 
-`euclyd-compiler --disassemble file.bin` prints the image as text. That is the review form for a golden-file update.
+`tcs-compiler --disassemble file.bin` prints the image as text. That is the review form for a golden-file update.
 
 ## Optimization
 
@@ -66,11 +66,11 @@ The pass does not fold constants into new symbols and does not prove that a `rel
 
 ## Runtime API
 
-`include/euclyd/runtime.hpp` is a C API. `euclyd_load` reads an image, `euclyd_run` takes input pointers in declaration order and writes caller-allocated outputs, and `euclyd_free` releases the model. A null input pointer means zeros. The static library and the shared library export the same functions. `euclyd-run` links the static library so the driver is one file on Linux; on Windows the shared build still produces `euclyd_runtime.dll` beside the smoke-test executable.
+`include/tcs/runtime.hpp` is a C API. `tcs_load` reads an image, `tcs_run` takes input pointers in declaration order and writes caller-allocated outputs, and `tcs_free` releases the model. A null input pointer means zeros. The static library and the shared library export the same functions. `tcs-run` links the static library so the driver is one file on Linux; on Windows the shared build still produces `tcs_runtime.dll` beside the smoke-test executable.
 
 ## Python
 
-`euclyd_sdk.compiler.compile_model` and `euclyd_sdk.runtime.run_model` call the executables. They do not reimplement the ISA. Header checks in Python read the 16-byte prefix only, which is enough for tests to assert the optimized flag and the symbol and op counts.
+`tcs_sdk.compiler.compile_model` and `tcs_sdk.runtime.run_model` call the executables. They do not reimplement the ISA. Header checks in Python read the 16-byte prefix only, which is enough for tests to assert the optimized flag and the symbol and op counts.
 
 ## Sample contract
 

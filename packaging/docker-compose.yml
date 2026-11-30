@@ -1,12 +1,12 @@
 services:
   runtime:
-    image: euclyd-toolchain:runtime
+    image: tcs-toolchain:runtime
     build:
       context: ..
       dockerfile: packaging/Dockerfile
       target: runtime
   dev:
-    image: euclyd-toolchain:dev
+    image: tcs-toolchain:dev
     build:
       context: ..
       dockerfile: packaging/Dockerfile
@@ -15,6 +15,6 @@ services:
     volumes:
       - ..:/src
     environment:
-      EUCLYD_HOME: /opt/euclyd
+      TCS_HOME: /opt/tcs
     stdin_open: true
     tty: true

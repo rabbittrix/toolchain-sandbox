@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from euclyd_sdk.compiler import CompileError, compile_model
-from euclyd_sdk.utils import find_tool, project_root, read_header
+from tcs_sdk.compiler import CompileError, compile_model
+from tcs_sdk.utils import find_tool, project_root, read_header
 
 ROOT = project_root()
 BASIC_MODEL = ROOT / "tests" / "regression" / "test_basic.model"
@@ -38,18 +38,18 @@ def test_read_header_rejects_bad_magic(tmp_path: Path) -> None:
 def test_find_tool_uses_env_override(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    executable = tmp_path / "euclyd-compiler.exe"
+    executable = tmp_path / "tcs-compiler.exe"
     executable.write_text("not a real binary", encoding="utf-8")
-    monkeypatch.setenv("EUCLYD_COMPILER", str(executable))
-    assert find_tool("euclyd-compiler") == executable
+    monkeypatch.setenv("TCS_COMPILER", str(executable))
+    assert find_tool("tcs-compiler") == executable
 
 
 def test_find_tool_missing_override(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EUCLYD_COMPILER", str(tmp_path / "missing.exe"))
-    with pytest.raises(FileNotFoundError, match="EUCLYD_COMPILER"):
-        find_tool("euclyd-compiler")
+    monkeypatch.setenv("TCS_COMPILER", str(tmp_path / "missing.exe"))
+    with pytest.raises(FileNotFoundError, match="TCS_COMPILER"):
+        find_tool("tcs-compiler")
 
 
 def test_compile_matches_golden(compiler_path: Path, tmp_path: Path) -> None:
@@ -109,4 +109,4 @@ def test_missing_source_raises(tmp_path: Path) -> None:
 def struct_header(name: bytes, flags: int = 0, symbols: int = 0, ops: int = 0) -> bytes:
     import struct
 
-    return struct.pack("<4sHHHHHH", b"ECLD", 1, flags, symbols, ops, len(name), 0)
+    return struct.pack("<4sHHHHHH", b"TCSD", 1, flags, symbols, ops, len(name), 0)

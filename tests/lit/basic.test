@@ -1,0 +1,3 @@
+# RUN: tcs-compiler %S/../regression/test_basic.model -o %t
+# RUN: tcs-run %t --set a=1,2,3,4 --set b=1,1,1,1
+# CHECK: c = 3 5 7 9

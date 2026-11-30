@@ -7,3 +7,5 @@ exclude =
     .git,
     __pycache__,
     *.egg-info
+per-file-ignores =
+    screen/tcs_screen.py:E501

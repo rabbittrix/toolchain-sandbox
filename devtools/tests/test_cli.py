@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from euclyd_cli import cli
-from euclyd_sdk.utils import project_root
+from tcs_cli import cli
+from tcs_sdk.utils import project_root
 from profiler import profile_command
 
 BASIC = project_root() / "tests" / "regression" / "test_basic.model"
@@ -31,7 +31,7 @@ def test_profile_command_times_a_process() -> None:
 
 
 def test_profile_command_rejects_failure() -> None:
-    from euclyd_sdk.utils import ToolError
+    from tcs_sdk.utils import ToolError
 
     with pytest.raises(ToolError):
         profile_command([sys.executable, "-c", "import sys; sys.exit(3)"], repeats=1)

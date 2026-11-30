@@ -1,0 +1,4 @@
+# RUN: tcs-compiler %S/../regression/test_basic.model -o %t --optimize --dump
+# CHECK: flags 0x0001
+# CHECK: op mul t0 a two
+# CHECK: op relu c c

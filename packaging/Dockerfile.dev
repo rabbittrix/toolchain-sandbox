@@ -1,6 +1,6 @@
 # Single-stage development image. The source tree stays in the image so the
 # toolchain can be rebuilt without a multi-stage cache.
-#   docker build -f packaging/Dockerfile.dev -t euclyd-toolchain:dev .
+#   docker build -f packaging/Dockerfile.dev -t tcs-toolchain:dev .
 
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
@@ -17,5 +17,5 @@ RUN cmake -S src -B build -DCMAKE_BUILD_TYPE=Release \
     && /opt/venv/bin/pip install -e sdk -r sdk/requirements.txt
 ENV PATH="/workspace/build/bin:/opt/venv/bin:${PATH}" \
     LD_LIBRARY_PATH="/workspace/build/lib" \
-    EUCLYD_HOME=/workspace/build
+    TCS_HOME=/workspace/build
 CMD ["bash"]

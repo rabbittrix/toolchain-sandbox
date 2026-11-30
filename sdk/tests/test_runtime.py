@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from euclyd_sdk.compiler import compile_model
-from euclyd_sdk.runtime import RunError, run_model
-from euclyd_sdk.utils import project_root
+from tcs_sdk.compiler import compile_model
+from tcs_sdk.runtime import RunError, run_model
+from tcs_sdk.utils import project_root
 
 BASIC_MODEL = project_root() / "tests" / "regression" / "test_basic.model"
 EXAMPLE = {"a": [1, 2, 3, 4], "b": [1, 1, 1, 1]}

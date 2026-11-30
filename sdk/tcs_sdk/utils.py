@@ -9,20 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HEADER = struct.Struct("<4sHHHHHH")
-MAGIC = b"ECLD"
+MAGIC = b"TCSD"
 FLAG_OPTIMIZED = 0x0001
 _CONFIGS = ("", "Release", "Debug", "RelWithDebInfo", "MinSizeRel")
 _TOOL_ENV = {
-    "euclyd-compiler": "EUCLYD_COMPILER",
-    "euclyd-run": "EUCLYD_RUN",
+    "tcs-compiler": "TCS_COMPILER",
+    "tcs-run": "TCS_RUN",
 }
 
 
-class EuclydError(RuntimeError):
-    """Base class for failures raised by the Euclyd SDK."""
+class TcsError(RuntimeError):
+    """Base class for failures raised by the TCS SDK."""
 
 
-class ToolError(EuclydError):
+class ToolError(TcsError):
     """A toolchain executable exited with a non-zero status."""
 
     def __init__(self, message: str, returncode: int, stdout: str, stderr: str) -> None:
@@ -34,7 +34,7 @@ class ToolError(EuclydError):
 
 @dataclass(frozen=True)
 class BinaryHeader:
-    """Fixed prefix of an ECLD image."""
+    """Fixed prefix of a TCSD image."""
 
     name: str
     version: int
@@ -53,8 +53,8 @@ def project_root() -> Path:
 def find_tool(name: str) -> Path:
     """Locate a toolchain executable.
 
-    Search order is the tool's environment override (``EUCLYD_COMPILER`` or
-    ``EUCLYD_RUN``), ``EUCLYD_HOME/bin``, the local ``build/bin`` tree, then
+    Search order is the tool's environment override (``TCS_COMPILER`` or
+    ``TCS_RUN``), ``TCS_HOME/bin``, the local ``build/bin`` tree, then
     ``PATH``.
     """
 
@@ -68,7 +68,7 @@ def find_tool(name: str) -> Path:
 
     names = (name, f"{name}.exe")
     candidates: list[Path] = []
-    home = os.environ.get("EUCLYD_HOME")
+    home = os.environ.get("TCS_HOME")
     if home:
         for tool_name in names:
             candidates.append(Path(home) / "bin" / tool_name)
@@ -95,7 +95,7 @@ def read_header(path: Path) -> BinaryHeader:
 
     data = Path(path).read_bytes()
     if len(data) < HEADER.size:
-        raise ValueError("truncated Euclyd header")
+        raise ValueError("truncated TCS header")
     magic, version, flags, n_symbols, n_ops, name_len, reserved = HEADER.unpack_from(
         data
     )

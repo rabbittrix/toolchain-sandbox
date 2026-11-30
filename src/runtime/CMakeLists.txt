@@ -1,41 +1,41 @@
-set(EUCLYD_RUNTIME_SOURCES runtime.cpp)
+set(TCS_RUNTIME_SOURCES runtime.cpp)
 
-add_library(euclyd_runtime STATIC ${EUCLYD_RUNTIME_SOURCES})
-target_include_directories(euclyd_runtime PUBLIC
+add_library(tcs_runtime STATIC ${TCS_RUNTIME_SOURCES})
+target_include_directories(tcs_runtime PUBLIC
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(euclyd_runtime PUBLIC euclyd_format)
-euclyd_warnings(euclyd_runtime)
+target_link_libraries(tcs_runtime PUBLIC tcs_format)
+tcs_warnings(tcs_runtime)
 
-add_library(euclyd_runtime_shared SHARED ${EUCLYD_RUNTIME_SOURCES})
-set_target_properties(euclyd_runtime_shared PROPERTIES
-    OUTPUT_NAME euclyd_runtime
-    ARCHIVE_OUTPUT_NAME euclyd_runtime_shared
+add_library(tcs_runtime_shared SHARED ${TCS_RUNTIME_SOURCES})
+set_target_properties(tcs_runtime_shared PROPERTIES
+    OUTPUT_NAME tcs_runtime
+    ARCHIVE_OUTPUT_NAME tcs_runtime_shared
 )
-target_include_directories(euclyd_runtime_shared PUBLIC
+target_include_directories(tcs_runtime_shared PUBLIC
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_definitions(euclyd_runtime_shared
-    PRIVATE EUCLYD_RUNTIME_BUILD EUCLYD_RUNTIME_SHARED
-    INTERFACE EUCLYD_RUNTIME_SHARED
+target_compile_definitions(tcs_runtime_shared
+    PRIVATE TCS_RUNTIME_BUILD TCS_RUNTIME_SHARED
+    INTERFACE TCS_RUNTIME_SHARED
 )
-target_link_libraries(euclyd_runtime_shared PRIVATE euclyd_format)
-euclyd_warnings(euclyd_runtime_shared)
+target_link_libraries(tcs_runtime_shared PRIVATE tcs_format)
+tcs_warnings(tcs_runtime_shared)
 
-add_executable(euclyd_run euclyd_run.cpp)
-set_target_properties(euclyd_run PROPERTIES OUTPUT_NAME euclyd-run)
-target_link_libraries(euclyd_run PRIVATE euclyd_runtime)
-euclyd_warnings(euclyd_run)
+add_executable(tcs_run tcs_run.cpp)
+set_target_properties(tcs_run PROPERTIES OUTPUT_NAME tcs-run)
+target_link_libraries(tcs_run PRIVATE tcs_runtime)
+tcs_warnings(tcs_run)
 
-add_executable(euclyd_roundtrip ${CMAKE_SOURCE_DIR}/tests/roundtrip.cpp)
-target_link_libraries(euclyd_roundtrip PRIVATE euclyd_runtime)
-euclyd_warnings(euclyd_roundtrip)
+add_executable(tcs_roundtrip ${CMAKE_SOURCE_DIR}/tests/roundtrip.cpp)
+target_link_libraries(tcs_roundtrip PRIVATE tcs_runtime)
+tcs_warnings(tcs_roundtrip)
 
-add_executable(euclyd_shared_smoke ${CMAKE_SOURCE_DIR}/tests/shared_smoke.cpp)
-target_link_libraries(euclyd_shared_smoke PRIVATE euclyd_runtime_shared)
-set_target_properties(euclyd_shared_smoke PROPERTIES
-    BUILD_RPATH "$<TARGET_FILE_DIR:euclyd_runtime_shared>"
+add_executable(tcs_shared_smoke ${CMAKE_SOURCE_DIR}/tests/shared_smoke.cpp)
+target_link_libraries(tcs_shared_smoke PRIVATE tcs_runtime_shared)
+set_target_properties(tcs_shared_smoke PROPERTIES
+    BUILD_RPATH "$<TARGET_FILE_DIR:tcs_runtime_shared>"
 )
-euclyd_warnings(euclyd_shared_smoke)
+tcs_warnings(tcs_shared_smoke)

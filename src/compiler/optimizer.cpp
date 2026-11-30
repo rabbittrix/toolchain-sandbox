@@ -3,7 +3,7 @@
 #include <utility>
 #include <vector>
 
-namespace euclyd {
+namespace tcs {
 namespace {
 
 bool filled_with(const Module& module, std::uint16_t index, float value) {
@@ -128,4 +128,4 @@ OptStats optimize(Module& module) {
     return stats;
 }
 
-}  // namespace euclyd
+}  // namespace tcs

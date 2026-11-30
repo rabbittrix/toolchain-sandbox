@@ -1,4 +1,4 @@
-"""Python wrapper around the ``euclyd-run`` executable."""
+"""Python wrapper around the ``tcs-run`` executable."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from euclyd_sdk.utils import ToolError, find_tool
+from tcs_sdk.utils import ToolError, find_tool
 
 
 class RunError(ToolError):
@@ -45,7 +45,7 @@ def run_model(
     binary_path = Path(binary)
     if not binary_path.is_file():
         raise FileNotFoundError(f"image not found: {binary_path}")
-    tool = Path(runner) if runner is not None else find_tool("euclyd-run")
+    tool = Path(runner) if runner is not None else find_tool("tcs-run")
     argv = [str(tool), str(binary_path), "--json"]
     for name, values in (inputs or {}).items():
         rendered = ",".join(_format_value(item) for item in values)

@@ -3,7 +3,7 @@
   "configurePresets": [
     {
       "name": "default",
-      "displayName": "Euclyd default",
+      "displayName": "TCS default",
       "binaryDir": "${sourceParentDir}/build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
