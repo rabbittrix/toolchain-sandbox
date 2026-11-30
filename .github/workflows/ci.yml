@@ -23,8 +23,18 @@ jobs:
       - name: Configure and build
         run: bash packaging/scripts/build.sh
 
+      - name: AI verify build
+        if: always()
+        run: python3 ai-agents/pipeline_verify.py --stage build
+
       - name: CTest
         run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: cpack --config build/CPackConfig.cmake -G TGZ
+
+      - name: AI verify package
+        run: python3 ai-agents/pipeline_verify.py --stage package
 
       - name: Lit-style tests
         run: python3 tests/lit/run_lit.py

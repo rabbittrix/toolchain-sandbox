@@ -30,7 +30,7 @@ The image format, the instruction set, and the two optimization passes are speci
 
 ## Layout
 
-```
+```text
 toolchain-sandbox/
   src/            CMake project (compiler, runtime, install, CPack)
   sdk/            pip-installable tcs-sdk
@@ -44,14 +44,14 @@ toolchain-sandbox/
 
 ## Practice screen
 
-The screen runs the same commands you would type in the interview: compile, run, lit-style checks, golden regression, pytest, and the AI agents.
+The screen is a pipeline prompt. You type the build command and the package command yourself. After each one, the AI stage reads that log and checks the artifact. The pipeline is accepted only when both stages are.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python screen\tcs_screen.py
 ```
 
-It opens at http://127.0.0.1:8765. The drill behind those buttons is written out in [docs/training.md](docs/training.md).
+It opens at http://127.0.0.1:8765. The commands to type are in [docs/training.md](docs/training.md).
 
 ## Quick start
 
@@ -108,7 +108,7 @@ cmake --install build --prefix /tmp/tcs --config Release
 
 `--config Release` is required for Visual Studio and ignored by single-config generators. Installed layout:
 
-```
+```text
 bin/tcs-compiler
 bin/tcs-run
 bin/tcs_runtime.dll          # Windows only
@@ -196,7 +196,7 @@ With no API key, triage uses a local heuristic and still returns a category, a s
 
 ## A one-file model
 
-```
+```text
 model scale
 input x 4
 output y 4

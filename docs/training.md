@@ -72,7 +72,7 @@ Reproducible means two builds of the same source produce the same image bytes. T
 
 ## CI and the AI-native loop
 
-`.github/workflows/ci.yml` builds, runs CTest, lints, and runs pytest on every push. A `v*` tag runs `.github/workflows/release.yml` (CPack, generated notes, GitHub release). A failed CI run triggers `.github/workflows/ai-triage.yml`.
+`.github/workflows/ci.yml` builds, then `pipeline_verify.py --stage build` checks that `tcs-compiler` exists. It packages with CPack, then `--stage package` checks that a `tcs-toolchain` archive is in `build/`. The same check runs on the practice screen after each command you type. A `v*` tag runs `.github/workflows/release.yml` (CPack, generated notes, GitHub release). A failed CI run triggers `.github/workflows/ai-triage.yml`.
 
 ```powershell
 python ai-agents\triage_agent.py --self-test
@@ -84,11 +84,18 @@ Triage reads a CI log and returns a category, a suspected cause, and fixes. With
 
 ## One pass, in order
 
-1. Compile with `--dump` and read the ops.
-2. Run the image and check `c = 3 5 7 9`.
+Open the pipeline with `python screen/tcs_screen.py` and type these. Nothing runs until you press Enter. The AI stage judges the log and the artifact after every command. Build and package both have to be accepted.
+
+```text
+cmake -S src -B build
+cmake --build build --config Release
+cpack --config build/CPackConfig.cmake -G TGZ -C Release
+```
+
+Then the compiler checks, still typed into the same prompt:
+
+1. `tcs-compiler tests/regression/test_basic.model -o screen/work/test_basic.bin --optimize --dump`
+2. `tcs-run screen/work/test_basic.bin --set a=1,2,3,4 --set b=1,1,1,1` and read `c = 3 5 7 9`.
 3. `python tests/lit/run_lit.py`
 4. `python tests/regression/run_regression.py`
 5. `pytest -q`
-6. Triage a fake failure log from the practice screen.
-
-The practice screen runs that sequence for you: `python screen/tcs_screen.py`.

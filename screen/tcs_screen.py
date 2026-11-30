@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Practice screen for the TCS release drills.
+"""Practice pipeline. You type the build and package commands.
 
-Opens a local page that runs the compiler, the runtime, the lit-style checks,
-the golden regression, pytest, and the AI agents. Only those fixed actions can
-run. Nothing on the page is passed to a shell.
+Each line is split into arguments and run without a shell. The accepted
+commands are cmake, cpack, ctest, python <script in this repo>, pytest,
+tcs-compiler, and tcs-run. After the command finishes, the AI stage checks
+the exit code, the log, and the artifact that stage is supposed to produce.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shlex
+import shutil
 import subprocess
 import sys
+import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,138 +23,170 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk"))
+sys.path.insert(0, str(ROOT / "ai-agents"))
 
+import pipeline_verify  # noqa: E402
 from tcs_sdk.utils import find_tool  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = 8765
-WORK = ROOT / "screen" / "work"
-SAMPLE_LOG = (
-    "FAILED tests/regression/test_basic - AssertionError: golden image differs\n"
-    "c = 3 5 7 8\n"
-    "expected c = 3 5 7 9\n"
-)
+_LOCK = threading.Lock()
+_STATE = {"build": "waiting", "package": "waiting"}
+_SCRIPTS = ("ai-agents", "tests", "devtools", "packaging", "screen")
+_TOOLS = {"cmake", "cpack", "ctest"}
+_BINS = {"tcs-compiler", "tcs-run"}
 
 
-def _tool(name: str) -> str:
-    return str(find_tool(name))
+def _name(token: str) -> str:
+    name = Path(token).name.lower()
+    return name[:-4] if name.endswith(".exe") else name
 
 
-def _run(argv: list[str], stdin: str = "") -> dict[str, object]:
-    proc = subprocess.run(
-        argv,
-        input=stdin,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        cwd=ROOT,
-        check=False,
-    )
-    text = (proc.stdout or "") + (proc.stderr or "")
-    return {
-        "command": " ".join(argv),
-        "output": text.strip(),
-        "code": proc.returncode,
-        "ok": proc.returncode == 0,
-    }
+def _outside(token: str) -> bool:
+    if token.startswith("-"):
+        return False
+    if token.startswith("/") or (len(token) >= 2 and token[1] == ":"):
+        return True
+    return ".." in Path(token).parts
 
 
-def _compile(optimize: bool) -> dict[str, object]:
-    WORK.mkdir(parents=True, exist_ok=True)
-    image = WORK / ("optimized.bin" if optimize else "plain.bin")
-    argv = [
-        _tool("tcs-compiler"),
-        str(ROOT / "tests" / "regression" / "test_basic.model"),
-        "-o",
-        str(image),
-        "--dump",
-    ]
-    if optimize:
-        argv.append("--optimize")
-    return _run(argv)
+def parse_command(line: str) -> list[str]:
+    """Split one pipeline command. Refuse a shell."""
+
+    text = line.strip()
+    if not text:
+        raise ValueError("Type a command.")
+    if any(ch in text for ch in "&|;<>`$") or "\n" in text:
+        raise ValueError("One command at a time. The pipeline does not run a shell.")
+    argv = shlex.split(text, posix=os.name != "nt")
+    if not argv:
+        raise ValueError("Type a command.")
+    if any(_outside(token) for token in argv):
+        raise ValueError("Use a path inside the repository.")
+    return argv
 
 
-def _execute() -> dict[str, object]:
-    image = WORK / "plain.bin"
-    if not image.is_file():
-        compiled = _compile(False)
-        if not compiled["ok"]:
-            return compiled
-    return _run(
-        [
-            _tool("tcs-run"),
-            str(image),
-            "--set",
-            "a=1,2,3,4",
-            "--set",
-            "b=1,1,1,1",
-        ]
-    )
+def stage_of(argv: list[str]) -> str:
+    """Which pipeline stage a command belongs to."""
+
+    base = _name(argv[0])
+    blob = " ".join(argv).replace("\\", "/").lower()
+    if base == "cpack" or "package.sh" in blob:
+        return "package"
+    if base == "cmake":
+        return "build"
+    if base in {"ctest", "pytest"} or any(
+        name in blob for name in ("run_lit.py", "run_regression.py", "tcs_cli.py")
+    ):
+        return "test"
+    return "tool"
 
 
-def _action(name: str, body: dict[str, object]) -> dict[str, object]:
-    python = sys.executable
-    if name == "compile":
-        return _compile(bool(body.get("optimize")))
-    if name == "run":
-        return _execute()
-    if name == "lit":
-        return _run([python, str(ROOT / "tests" / "lit" / "run_lit.py")])
-    if name == "regression":
-        return _run([python, str(ROOT / "tests" / "regression" / "run_regression.py")])
-    if name == "pytest":
-        return _run([python, "-m", "pytest", "-q", "--tb=line"])
-    if name == "triage":
-        log = str(body.get("log") or SAMPLE_LOG)
-        return _run(
-            [
-                python,
-                str(ROOT / "ai-agents" / "triage_agent.py"),
-                "--format",
-                "markdown",
-                "--engine",
-                "heuristic",
-            ],
-            stdin=log,
-        )
-    if name == "notes":
-        return _run([python, str(ROOT / "ai-agents" / "release_notes_generator.py")])
-    if name == "suggest":
-        return _run(
-            [
-                python,
-                str(ROOT / "ai-agents" / "test_case_generator.py"),
-                "--src",
-                str(ROOT / "src" / "compiler"),
-            ]
-        )
-    if name == "pass":
-        steps = [
-            ("Compiler", _compile(False)),
-            ("Runtime", _execute()),
-            ("Lit", _run([python, str(ROOT / "tests" / "lit" / "run_lit.py")])),
-            (
-                "Regression",
-                _run(
-                    [python, str(ROOT / "tests" / "regression" / "run_regression.py")]
-                ),
-            ),
-        ]
-        blocks = []
-        ok = True
-        for label, result in steps:
-            ok = ok and bool(result["ok"])
-            blocks.append(
-                f"== {label} ({'ok' if result['ok'] else 'failed'}) ==\n{result['output']}"
+def resolve_command(argv: list[str]) -> tuple[list[str], str]:
+    """Map a typed command onto an executable inside this checkout."""
+
+    stage = stage_of(argv)
+    base = _name(argv[0])
+    if base in _TOOLS:
+        found = shutil.which(argv[0]) or shutil.which(base)
+        if not found:
+            raise FileNotFoundError(f"{base} is not on PATH")
+        return [found, *argv[1:]], stage
+    if base in {"python", "python3"}:
+        if len(argv) < 2 or argv[1].startswith("-"):
+            raise ValueError(
+                "python runs a script in this repository, for example tests/lit/run_lit.py"
             )
-        return {
-            "command": "compile && run && lit && regression",
-            "output": "\n\n".join(blocks),
-            "code": 0 if ok else 1,
-            "ok": ok,
-        }
-    raise KeyError(name)
+        script = (ROOT / argv[1]).resolve()
+        if script.suffix != ".py" or not _under_scripts(script):
+            raise ValueError("That script is not part of the pipeline.")
+        return [sys.executable, str(script), *argv[2:]], stage
+    if base == "pytest":
+        return [sys.executable, "-m", "pytest", *argv[1:]], stage
+    if base in _BINS:
+        return [str(find_tool(base)), *argv[1:]], stage
+    candidate = (ROOT / argv[0]).resolve()
+    if candidate.is_file() and _name(candidate.name) in _BINS and _inside(candidate):
+        return [str(candidate), *argv[1:]], stage
+    raise ValueError(
+        "The pipeline accepts cmake, cpack, ctest, python <script>, pytest, tcs-compiler, and tcs-run."
+    )
+
+
+def _inside(path: Path) -> bool:
+    try:
+        path.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _under_scripts(path: Path) -> bool:
+    if not _inside(path):
+        return False
+    relative = path.resolve().relative_to(ROOT.resolve())
+    return bool(relative.parts) and relative.parts[0] in _SCRIPTS
+
+
+def _pipeline() -> dict[str, str]:
+    build = _STATE["build"]
+    package = _STATE["package"]
+    if build == "accepted" and package == "accepted":
+        verify = "accepted"
+    elif "rejected" in (build, package):
+        verify = "blocked"
+    else:
+        verify = "waiting"
+    return {"build": build, "package": package, "verify": verify}
+
+
+def run_command(line: str) -> dict[str, object]:
+    """Run one typed command, then let the AI stage judge it."""
+
+    argv = parse_command(line)
+    resolved, stage = resolve_command(argv)
+    (ROOT / "screen" / "work").mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            resolved,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=ROOT,
+            check=False,
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        verdict = pipeline_verify.verify(stage, "command timed out after 180s", 1, ROOT)
+        return _result(
+            line, "The command timed out after 180 seconds.", 1, stage, verdict
+        )
+    output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    verdict = pipeline_verify.verify(stage, output, proc.returncode, ROOT)
+    return _result(line, output, proc.returncode, stage, verdict)
+
+
+def _result(
+    line: str,
+    output: str,
+    code: int,
+    stage: str,
+    verdict: dict[str, object],
+) -> dict[str, object]:
+    with _LOCK:
+        if stage in _STATE:
+            _STATE[stage] = "accepted" if verdict["accepted"] else "rejected"
+        pipeline = _pipeline()
+    return {
+        "command": line,
+        "output": output,
+        "code": code,
+        "ok": code == 0 and bool(verdict["accepted"]),
+        "stage": stage,
+        "verdict": verdict,
+        "pipeline": pipeline,
+    }
 
 
 PAGE = """<!DOCTYPE html>
@@ -157,97 +194,111 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TCS practice screen</title>
+<title>TCS pipeline</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; font: 15px/1.45 "Segoe UI", sans-serif;
-    background: #121418; color: #e7ecf3;
-  }
-  header { padding: 20px 24px 8px; }
+  body { margin: 0; font: 15px/1.45 "Segoe UI", sans-serif; background: #121418; color: #e7ecf3; }
+  header { padding: 20px 24px 0; }
   header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; }
-  header p { margin: 0; color: #a9b4c4; max-width: 70ch; }
-  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px 24px 28px; }
+  header p { margin: 0; color: #a9b4c4; max-width: 78ch; }
+  main { display: grid; grid-template-columns: 380px 1fr; gap: 16px; padding: 16px 24px 28px; }
   section { background: #1b1f27; border: 1px solid #2c3340; border-radius: 10px; padding: 14px; }
   h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: #8ea0b8; }
-  button, textarea { font: inherit; }
-  button {
-    display: block; width: 100%; text-align: left; margin: 6px 0;
-    background: #243044; color: #e7ecf3; border: 1px solid #3b4c68;
-    border-radius: 8px; padding: 8px 10px; cursor: pointer;
-  }
-  button:hover { background: #2d3d56; }
-  button strong { display: block; }
-  button span { color: #9aabC2; font-size: 12px; }
-  textarea {
-    width: 100%; min-height: 88px; margin-top: 8px; resize: vertical;
-    background: #10141b; color: #d5deea; border: 1px solid #2c3340; border-radius: 8px; padding: 8px;
-  }
+  ol { margin: 0; padding-left: 18px; }
+  li { margin: 10px 0; }
+  code, input, pre { font: 13px/1.45 Consolas, monospace; }
+  code { display: block; margin-top: 4px; color: #d6ffe4; white-space: pre-wrap; }
+  .chips { display: flex; gap: 8px; margin: 12px 0 0; }
+  .chip { border: 1px solid #3b4c68; border-radius: 999px; padding: 4px 10px; color: #a9b4c4; }
+  .chip.accepted { color: #9be7b5; border-color: #2f6b45; }
+  .chip.rejected, .chip.blocked { color: #ffb4b4; border-color: #7a3b3b; }
   #term {
-    margin: 0; min-height: 70vh; white-space: pre-wrap; word-break: break-word;
-    font: 13px/1.45 Consolas, monospace; color: #d6ffe4;
+    margin: 0 0 12px; min-height: 58vh; max-height: 70vh; overflow: auto;
+    white-space: pre-wrap; word-break: break-word; color: #d6ffe4;
   }
-  .fail { color: #ffb4b4; }
+  form { display: flex; gap: 8px; }
+  input {
+    flex: 1; background: #10141b; color: #e7ecf3; border: 1px solid #3b4c68;
+    border-radius: 8px; padding: 8px 10px;
+  }
+  button {
+    background: #243044; color: #e7ecf3; border: 1px solid #3b4c68;
+    border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>TCS practice screen</h1>
-  <p>Three pieces, then the checks. Compiler, runtime, developer tools. Then lit, golden regression, and a CI log.</p>
+  <h1>TCS pipeline</h1>
+  <p>Type the build command, then the package command. Each one runs as you typed it. The AI stage then reads that log and checks the artifact. The pipeline is accepted only when both stages are.</p>
+  <div class="chips">
+    <span class="chip waiting" id="st-build">build · waiting</span>
+    <span class="chip waiting" id="st-package">package · waiting</span>
+    <span class="chip waiting" id="st-verify">AI verify · waiting</span>
+  </div>
 </header>
 <main>
-  <div>
-    <section>
-      <h2>The three pieces</h2>
-      <button data-action="compile"> <strong>1. Compiler</strong><span>tcs-compiler … --dump</span></button>
-      <button data-action="compile" data-optimize="1"><strong>1b. Compiler, optimized</strong><span>same model, --optimize</span></button>
-      <button data-action="run"><strong>2. Runtime</strong><span>tcs-run … a=1,2,3,4 b=1,1,1,1</span></button>
-      <button data-action="suggest"><strong>3. Dev tools — missing tests</strong><span>test_case_generator</span></button>
-    </section>
-    <section>
-      <h2>Checks</h2>
-      <button data-action="pass"><strong>Emulate the pass</strong><span>compile, run, lit, regression</span></button>
-      <button data-action="lit"><strong>Lit-style tests</strong><span>python tests/lit/run_lit.py</span></button>
-      <button data-action="regression"><strong>Golden regression</strong><span>python tests/regression/run_regression.py</span></button>
-      <button data-action="pytest"><strong>Pytest</strong><span>SDK, CLI, pipeline, agents</span></button>
-    </section>
-    <section>
-      <h2>AI-native</h2>
-      <textarea id="log" spellcheck="false">FAILED tests/regression/test_basic - AssertionError: golden image differs
-c = 3 5 7 8
-expected c = 3 5 7 9</textarea>
-      <button data-action="triage"><strong>Triage this log</strong><span>category, cause, fixes</span></button>
-      <button data-action="notes"><strong>Release notes</strong><span>commits since the last tag</span></button>
-    </section>
-  </div>
   <section>
-    <h2>Output</h2>
-    <pre id="term">Ready. Start with “Emulate the pass”, or walk the three pieces from the top.</pre>
+    <h2>Commands to type</h2>
+    <ol>
+      <li>Build<code>cmake -S src -B build
+cmake --build build --config Release</code></li>
+      <li>Package<code>cpack --config build/CPackConfig.cmake -G TGZ -C Release</code></li>
+      <li>AI verify<code>runs on the log after every command</code></li>
+    </ol>
+  </section>
+  <section>
+    <h2>Pipeline</h2>
+    <pre id="term">Ready. Type a command below and press Enter.
+Nothing runs until you do.</pre>
+    <form id="cmdform">
+      <input id="cmd" autocomplete="off" spellcheck="false" placeholder="cmake --build build --config Release">
+      <button type="submit">Run</button>
+    </form>
   </section>
 </main>
 <script>
 const term = document.getElementById("term");
-async function run(action, extra) {
-  term.textContent = "Running " + action + "…";
-  term.className = "";
-  const response = await fetch("/api/run", {
+const input = document.getElementById("cmd");
+const chips = {build: document.getElementById("st-build"), package: document.getElementById("st-package"), verify: document.getElementById("st-verify")};
+let fresh = true;
+document.getElementById("cmdform").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const line = input.value.trim();
+  if (!line) return;
+  input.value = "";
+  input.disabled = true;
+  if (fresh) { term.textContent = ""; fresh = false; }
+  term.textContent += "$ " + line + "\\nrunning…\\n";
+  const response = await fetch("/api/command", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(Object.assign({action}, extra || {}))
+    body: JSON.stringify({command: line})
   });
   const payload = await response.json();
-  term.textContent = "$ " + (payload.command || action) + "\\n\\n" + (payload.output || payload.error || "");
-  term.className = payload.ok ? "" : "fail";
-}
-document.body.addEventListener("click", (event) => {
-  const button = event.target.closest("button");
-  if (!button) return;
-  const extra = {};
-  if (button.dataset.optimize) extra.optimize = true;
-  if (button.dataset.action === "triage") extra.log = document.getElementById("log").value;
-  run(button.dataset.action, extra);
+  const verdict = payload.verdict;
+  term.textContent = term.textContent.replace(/running…\\n$/, "");
+  if (!verdict) {
+    term.textContent += (payload.error || "The command was not run.") + "\\n\\n";
+  } else {
+    const text = (payload.output || "").trim();
+    term.textContent += (text ? text + "\\n\\n" : "\\n") + "# AI verify (" + payload.stage + ")\\n" + verdict.summary + "\\n";
+    if (verdict.detail) term.textContent += "\\n" + verdict.detail + "\\n";
+    term.textContent += "\\n";
+  }
+  term.scrollTop = term.scrollHeight;
+  if (payload.pipeline) {
+    for (const key of ["build", "package", "verify"]) {
+      const state = payload.pipeline[key];
+      const label = key === "verify" ? "AI verify" : key;
+      chips[key].textContent = label + " · " + state;
+      chips[key].className = "chip " + state;
+    }
+  }
+  input.disabled = false;
+  input.focus();
 });
 </script>
 </body>
@@ -268,21 +319,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:  # noqa: N802
-        if urlparse(self.path).path != "/api/run":
+        if urlparse(self.path).path != "/api/command":
             self.send_error(404)
             return
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length else b"{}"
         try:
             body = json.loads(raw.decode("utf-8"))
-            result = _action(str(body.get("action", "")), body)
+            result = run_command(str(body.get("command", "")))
             status = 200
-        except FileNotFoundError as exc:
-            result = {"ok": False, "output": str(exc), "command": "", "code": 127}
+        except (ValueError, FileNotFoundError) as exc:
+            result = {
+                "ok": False,
+                "error": str(exc),
+                "command": "",
+                "pipeline": _pipeline(),
+            }
             status = 200
-        except KeyError:
-            result = {"ok": False, "error": "unknown action", "command": ""}
-            status = 400
         except Exception as exc:  # noqa: BLE001
             result = {"ok": False, "error": str(exc), "command": ""}
             status = 500
@@ -294,13 +347,17 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def log_message(self, fmt: str, *args: object) -> None:
-        print(f"[screen] {self.address_string()} {fmt % args}")
+        print(f"[screen] {self.address_string()} {fmt % args}", flush=True)
 
 
 def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}/"
-    print(f"TCS practice screen at {url}")
+    print(f"TCS pipeline at {url}", flush=True)
+    print(
+        "Type the build command, then the package command. The AI stage checks each one.",
+        flush=True,
+    )
     webbrowser.open(url)
     try:
         server.serve_forever()
